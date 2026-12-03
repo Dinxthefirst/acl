@@ -211,11 +211,8 @@ Then all Dune commands are available.
 
 ## Further work
 
-- Recursive bindings (`let rec`), needed to write functions such as `map` and
-  `length`
-- Pattern matching on lists
+- Algebraic data types and pattern matching
 - Records
-- Recursive types (`μa. t`, which unfolds to `t[μa. t / a]`)
 
 ## Based on
 

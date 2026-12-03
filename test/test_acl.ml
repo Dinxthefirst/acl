@@ -313,6 +313,34 @@ let if_then_else () =
   eval_ok "if is_empty [] then 0 else hd []" "0"
 ;;
 
+let recursive () =
+  eval_ok
+    "let rec fact n = if n = 0 then 1 else n * fact (n - 1) in fact 5"
+    "120";
+  eval_ok
+    "let rec len xs = if is_empty xs then 0 else 1 + len (tl xs) in len [1; \
+     2; 3]"
+    "3";
+  eval_ok
+    "let rec map f xs = if is_empty xs then [] else f (hd xs) :: map f (tl \
+     xs) in map (\\x -> x * 2) [1; 2]"
+    "[2; 4]";
+  type_ok
+    "let rec map f xs = if is_empty xs then [] else f (hd xs) :: map f (tl \
+     xs) in map"
+    "(a -> b) -> [a] -> [b]";
+  type_ok
+    "let rec len xs = if is_empty xs then 0 else 1 + len (tl xs) in len"
+    "[a] -> int";
+  eval_ok "let rec f f = f + 1 in f 1" "2";
+  (* param shadows self *)
+  type_err "let rec x = x + 1 in x";
+  (* rhs not a lambda *)
+  type_err "let rec f x = f in f";
+  (* infinite type *)
+  eval_ok "let f x = x in let rec g y = f y in g 3" "3"
+;;
+
 let () =
   preludes_in_sync ();
   arithmetic ();
@@ -329,6 +357,7 @@ let () =
   lexing ();
   pair ();
   if_then_else ();
+  recursive ();
   Printf.printf "%d/%d passed\n" (!total - !failures) !total;
   if !failures > 0 then exit 1
 ;;

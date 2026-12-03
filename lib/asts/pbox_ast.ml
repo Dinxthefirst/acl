@@ -105,6 +105,14 @@ let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
       ; expr_derivation_node els
       ; type_derivation_node tp
       ]
+  | LetRec { id; e1; e2; _ } ->
+    PBox.tree
+      (make_expr "LetRec")
+      [ ident_info id
+      ; expr_derivation_node e1
+      ; expr_derivation_node e2
+      ; type_derivation_node tp
+      ]
 
 and lval_derivation_node ident =
   PBox.hlist ~bars:false [ make_expr "Var: "; ident_info ident ]

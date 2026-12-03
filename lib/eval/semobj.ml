@@ -15,6 +15,7 @@ type value =
       { x : Tast.ident
       ; e : Tast.expr
       ; env : value E.environment
+      ; self : Tast.ident option
       }
   | List of { vs : value list }
   | Pair of

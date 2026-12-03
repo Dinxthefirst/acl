@@ -94,4 +94,15 @@ let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
     ^ " else "
     ^ string_of_expr els
     ^ ")"
+  | LetRec { id; scheme; e1; e2 } ->
+    "("
+    ^ "let rec "
+    ^ id
+    ^ " : "
+    ^ string_of_scheme scheme
+    ^ " = "
+    ^ string_of_expr e1
+    ^ " in "
+    ^ string_of_expr e2
+    ^ ")"
 ;;

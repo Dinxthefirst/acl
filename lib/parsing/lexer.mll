@@ -42,7 +42,7 @@ rule token = parse
 | "if" {IF}
 | "then" {THEN}
 | "else" {ELSE}
-(* | "rec" {REC} *)
+| "rec" {REC}
 | "\\" {LAMBDA}
 | "->" {ARROW}
 | "::" {CONS}

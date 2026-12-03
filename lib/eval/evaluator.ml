@@ -63,12 +63,16 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
   | Int { int } -> Int int
   | Bool { bool } -> Bool bool
   | Nil -> List { vs = [] }
-  | Abs { x; e } -> Closure { x; e; env }
+  | Abs { x; e } -> Closure { x; e; env; self = None }
   | App { e1; e2 } ->
     let f = eval env e1 in
     let v = eval env e2 in
     (match f with
-     | Closure { x; e; env = env' } -> eval (E.insert x v env') e
+     | Closure { x; e; env = env'; self } as c ->
+       let env' =
+         match self with Some f -> E.insert f c env' | None -> env'
+       in
+       eval (E.insert x v env') e
      | Prim { f; _ } -> f v
      | _ -> SO.fail ("Not a function: " ^ SO.string_of_value f))
   | Let { id; e1; e2; _ } ->
@@ -97,6 +101,10 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
      | Bool true -> eval env thn
      | Bool false -> eval env els
      | _ -> SO.fail "If condition not bool")
+  | LetRec { id; e1 = { kind = Abs { x; e }; _ }; e2; _ } ->
+    let clo = SO.Closure { x; e; env; self = Some id } in
+    eval (E.insert id clo env) e2
+  | LetRec _ -> SO.fail "let rec: right-hand side is not a function"
 ;;
 
 let eval_program (prog : Tast.program) : SO.value =

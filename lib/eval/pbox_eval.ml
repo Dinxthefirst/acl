@@ -42,10 +42,14 @@ let rec value_derivation_node (v : SO.value) =
       [ make_type "Bool: "
       ; valve_info (Printf.sprintf "%s" (string_of_bool bool))
       ]
-  | Closure { x; e; env } ->
+  | Closure { x; e; env; self } ->
+    let label =
+      match self with None -> "Closure" | Some _ -> "RecClosure"
+    in
     PBox.tree
-      (make_value "Closure")
-      [ ident_info x; tast_env_derivation_node e; env_derivation_node env ]
+      (make_value label)
+      ([ ident_info x; tast_env_derivation_node e; env_derivation_node env ]
+       @ Option.to_list (Option.map ident_info self))
   | List { vs } ->
     PBox.tree (make_value "List") (List.map value_derivation_node vs)
   | Prim _ -> PBox.tree (make_value "Prim") []

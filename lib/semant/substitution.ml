@@ -54,6 +54,13 @@ let rec apply_expr sub (e : Tast.expr) : Tast.expr =
         ; thn = apply_expr sub thn
         ; els = apply_expr sub els
         }
+    | LetRec { id; scheme; e1; e2 } ->
+      LetRec
+        { id
+        ; scheme = apply_sigma sub scheme
+        ; e1 = apply_expr sub e1
+        ; e2 = apply_expr sub e2
+        }
   in
   { e with kind; tp = apply sub e.tp }
 ;;

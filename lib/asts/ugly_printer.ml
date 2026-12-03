@@ -118,6 +118,18 @@ let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
     ^ "; els = "
     ^ string_of_expr els
     ^ "}"
+  | LetRec { id; scheme; e1; e2 } ->
+    "LetRec { id = "
+    ^ id
+    ^ " ; scheme = "
+    ^ string_of_typescheme scheme
+    ^ " ; e1 = "
+    ^ string_of_expr e1
+    ^ " ; e2 = "
+    ^ string_of_expr e2
+    ^ " ; tp = "
+    ^ string_of_tau tp
+    ^ " }"
 ;;
 
 let string_of_program : Tast.program -> string = string_of_expr

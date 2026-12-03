@@ -73,5 +73,11 @@ and expr_kind =
       ; thn : expr
       ; els : expr
       }
+  | LetRec of
+      { id : ident
+      ; scheme : typeScheme
+      ; e1 : expr
+      ; e2 : expr
+      }
 
 type program = expr

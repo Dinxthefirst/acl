@@ -211,6 +211,19 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
     let s = s5 @@@ s in
     let tp, e = node (Sub.apply s tt) (Tast.If { cond; thn; els }) in
     s, tp, e
+  | LetRec { id; e1 = { kind = Abs _; _ } as e1; e2 } ->
+    let alpha = fresh_tyVar () in
+    let s1, tau1, e1 = infer_type (TE.insert id (mono alpha) env) e1 in
+    let s2 = unify_at e1.loc (Sub.apply s1 alpha) tau1 in
+    let s = s2 @@@ s1 in
+    let env' = Sub.apply_env s env in
+    let scheme = generalize env' (Sub.apply s tau1) in
+    let s3, tau2, e2 = infer_type (TE.insert id scheme env') e2 in
+    let tp, e = node tau2 (LetRec { id; scheme; e1; e2 }) in
+    s3 @@@ s, tp, e
+  | LetRec { e1; _ } ->
+    raise
+      (Type_error (e1.loc, "right-hand side of let rec must be a function"))
 ;;
 
 let infer_program (expr : Ast.program) : Tast.program =

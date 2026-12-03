@@ -25,6 +25,7 @@
 %token LAMBDA "\\" ARROW "->"
 
 %token LET IN
+%token REC
 
 %token IF THEN ELSE
 
@@ -87,6 +88,8 @@ expr:
 | "\\" xs = nonempty_list(IDENT) "->" e = expr {abs $loc xs e}
 | LET id = IDENT vs = list(IDENT) EQ e1 = expr IN e2 = expr %prec LET
     {mk $loc (Let {id; e1 = abs $loc vs e1; e2})}
+| LET REC id = IDENT vs = list(IDENT) EQ e1 = expr IN e2 = expr %prec LET
+    {mk $loc (LetRec {id; e1 = abs $loc vs e1; e2})}
 | IF c = expr THEN t = expr ELSE e = expr {mk $loc (If {cond = c; thn = t; els = e})}
 | l = expr "::" r = expr {mk $loc (BinOp {l; op = Cons; r})}
 | l = expr op = binop r = expr {mk $loc (BinOp {l; op; r})}
