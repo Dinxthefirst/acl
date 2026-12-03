@@ -1,0 +1,300 @@
+(* End-to-end tests for ACL: lexer -> parser -> typechecker -> evaluator *)
+
+module Lexer = Parsing.Lexer
+module Parser = Parsing.Parser
+module Tast = Asts.Tast
+module SO = Eval.Semobj
+
+(* ---------- pipeline ---------- *)
+
+let parse src = Parser.prog Lexer.token (Lexing.from_string src)
+let typecheck src = Semant.Robinson.infer_program (parse src)
+let run src = Eval.Evaluator.eval_program (typecheck src)
+
+(* ---------- printers (independent of Unparser/Semobj formats) ---------- *)
+
+let type_of (e : Tast.expr) : Tast.tau =
+  match e with
+  | Int _ -> Tast.TyCon Tast.Int
+  | Bool _ -> Tast.TyCon Tast.Bool
+  | Var { tp; _ }
+  | Nil { tp }
+  | Abs { tp; _ }
+  | App { tp; _ }
+  | Let { tp; _ }
+  | BinOp { tp; _ }
+  | UnOp { tp; _ } ->
+    tp
+;;
+
+(* Renames type variables to a, b, c... in order of first occurrence, so
+   tests do not depend on fresh-variable numbering. *)
+let show_type (t : Tast.tau) : string =
+  let names = Hashtbl.create 8 in
+  let name v =
+    match Hashtbl.find_opt names v with
+    | Some n -> n
+    | None ->
+      let n =
+        String.make 1 (Char.chr (Char.code 'a' + Hashtbl.length names))
+      in
+      Hashtbl.add names v n;
+      n
+  in
+  (* explicit lets: OCaml evaluates (^) operands right-to-left *)
+  let rec go = function
+    | Tast.TyCon Tast.Int -> "int"
+    | Tast.TyCon Tast.Bool -> "bool"
+    | Tast.TyVar v -> name v
+    | Tast.TList { tp } ->
+      let s = go tp in
+      "[" ^ s ^ "]"
+    | Tast.TFunc { intp = Tast.TFunc _ as i; outtp } ->
+      let l = go i in
+      let r = go outtp in
+      "(" ^ l ^ ") -> " ^ r
+    | Tast.TFunc { intp; outtp } ->
+      let l = go intp in
+      let r = go outtp in
+      l ^ " -> " ^ r
+  in
+  go t
+;;
+
+let rec show_value (v : SO.value) : string =
+  match v with
+  | Int i -> Int64.to_string i
+  | Bool b -> string_of_bool b
+  | List { vs } -> "[" ^ String.concat "; " (List.map show_value vs) ^ "]"
+  | Closure _ | Prim _ -> "<fun>"
+;;
+
+(* ---------- harness ---------- *)
+
+let total = ref 0
+let failures = ref 0
+
+let report src msg =
+  incr failures;
+  Printf.printf "FAIL  %S\n      %s\n" src msg
+;;
+
+let guard src f =
+  incr total;
+  try f () with
+  | e -> report src ("unexpected exception: " ^ Printexc.to_string e)
+;;
+
+(* program evaluates to a value printing as [expected] *)
+let eval_ok src expected =
+  guard src (fun () ->
+    match run src with
+    | Value v ->
+      let got = show_value v in
+      if got <> expected
+      then report src (Printf.sprintf "expected %s, got %s" expected got)
+    | Wrong msg -> report src ("expected value, got Wrong: " ^ msg))
+;;
+
+(* program type checks but fails at runtime *)
+let eval_wrong src =
+  guard src (fun () ->
+    match run src with
+    | Wrong _ -> ()
+    | Value v -> report src ("expected Wrong, got " ^ show_value v))
+;;
+
+(* program has type [expected] (up to renaming of type variables) *)
+let type_ok src expected =
+  guard src (fun () ->
+    let got = show_type (type_of (typecheck src)) in
+    if got <> expected
+    then report src (Printf.sprintf "expected type %s, got %s" expected got))
+;;
+
+(* program parses but is rejected by the typechecker *)
+let type_err src =
+  incr total;
+  match parse src with
+  | exception e ->
+    report src ("parse failed, expected type error: " ^ Printexc.to_string e)
+  | ast ->
+    (match Semant.Robinson.infer_program ast with
+     | exception _ -> ()
+     | texpr ->
+       report src ("expected type error, got " ^ show_type (type_of texpr)))
+;;
+
+(* program is rejected by the lexer or parser *)
+let syntax_err src =
+  incr total;
+  match parse src with
+  | exception (Lexer.Err _ | Parser.Error) -> ()
+  | exception e -> report src ("wrong exception: " ^ Printexc.to_string e)
+  | _ -> report src "expected syntax error, parsed fine"
+;;
+
+(* ---------- tests ---------- *)
+
+let arithmetic () =
+  eval_ok "1 + 2 * 3" "7";
+  eval_ok "(1 + 2) * 3" "9";
+  eval_ok "10 - 3 - 2" "5";
+  eval_ok "7 / 2" "3";
+  eval_ok "7 mod 2" "1";
+  eval_ok "-3 + 5" "2";
+  eval_ok "- (2 + 3)" "-5";
+  eval_ok "1 < 2" "true";
+  eval_ok "2 <= 2" "true";
+  eval_ok "3 > 4" "false";
+  eval_ok "1 = 1" "true";
+  eval_ok "1 <> 1" "false"
+;;
+
+let booleans () =
+  eval_ok "not true or true" "true";
+  eval_ok "true and false" "false";
+  eval_ok "1 < 2 and 2 < 3" "true";
+  eval_ok "true = false" "false"
+;;
+
+let short_circuit () =
+  eval_ok "false and 1 / 0 = 0" "false";
+  eval_ok "true or 1 / 0 = 0" "true";
+  eval_ok "null [] or hd [] = 0" "true"
+;;
+
+let functions () =
+  eval_ok "(\\x -> x + 1) 1" "2";
+  eval_ok "(\\x y -> x + y) 1 2" "3";
+  eval_ok "(\\x -> \\y -> x - y) 5 3" "2";
+  eval_ok "let inc x = x + 1 in inc 1" "2";
+  eval_ok "let add x y = x + y in add 2 3" "5";
+  eval_ok "let add x y = x + y in let inc = add 1 in inc 41" "42";
+  eval_ok "let twice f x = f (f x) in twice (\\x -> x * 2) 3" "12";
+  eval_ok "let f x = x in f" "<fun>"
+;;
+
+let scoping () =
+  eval_ok "let x = 1 in let x = 2 in x" "2";
+  eval_ok "let x = 1 in let f y = x + y in let x = 10 in f 1" "2";
+  eval_ok "(\\x -> (\\x -> x) 2) 1" "2"
+;;
+
+let let_polymorphism () =
+  eval_ok "let id x = x in id id 1" "1";
+  eval_ok "let id x = x in let a = id 1 in id true" "true";
+  type_ok "let id x = x in id" "a -> a";
+  type_ok "let id x = x in let f = id id in f" "a -> a";
+  (* no value restriction: f must be generalized although id id is an
+     application *)
+  type_ok "let id x = x in let f = id id in let a = f 1 in f true" "bool"
+;;
+
+let lists () =
+  eval_ok "[]" "[]";
+  eval_ok "[1; 2; 3]" "[1; 2; 3]";
+  eval_ok "1 :: 2 :: []" "[1; 2]";
+  eval_ok "1 :: [2; 3]" "[1; 2; 3]";
+  eval_ok "1 + 1 :: []" "[2]";
+  eval_ok "let f x = x in 1 :: f [2]" "[1; 2]";
+  eval_ok "[[1]; []]" "[[1]; []]";
+  eval_ok "hd [1; 2]" "1";
+  eval_ok "tl [1; 2]" "[2]";
+  eval_ok "rev [1; 2; 3]" "[3; 2; 1]";
+  eval_ok "null []" "true";
+  eval_ok "null [1]" "false";
+  eval_ok "[1; 2] = [1; 2]" "true";
+  eval_ok "[1] = [1; 2]" "false";
+  eval_ok "[1] <> [2]" "true";
+  (* nil/cons are AST nodes: user bindings must not break list syntax *)
+  eval_ok "let nil = 5 in [1]" "[1]";
+  eval_ok "let cons = 5 in 1 :: []" "[1]"
+;;
+
+let runtime_errors () =
+  eval_wrong "1 / 0";
+  eval_wrong "5 mod 0";
+  eval_wrong "hd []";
+  eval_wrong "tl []";
+  eval_wrong "(\\x -> x) = (\\x -> x)"
+;;
+
+let types () =
+  type_ok "1" "int";
+  type_ok "true" "bool";
+  type_ok "\\x -> x" "a -> a";
+  type_ok "\\x -> x + 1" "int -> int";
+  type_ok "\\x y -> x" "a -> b -> a";
+  type_ok "\\f x -> f (f x)" "(a -> a) -> a -> a";
+  type_ok "\\f g x -> f (g x)" "(a -> b) -> (c -> a) -> c -> b";
+  type_ok "\\x -> x = x" "a -> bool";
+  type_ok "[]" "[a]";
+  type_ok "[1]" "[int]";
+  type_ok "[[true]]" "[[bool]]";
+  type_ok "\\x xs -> x :: xs" "a -> [a] -> [a]";
+  type_ok "hd" "[a] -> a";
+  type_ok "null" "[a] -> bool";
+  (* regression: UnOp must return a substituted type *)
+  type_ok "let f x = -x in f" "int -> int";
+  type_ok "let f x = not x in f" "bool -> bool"
+;;
+
+let type_errors () =
+  type_err "1 + true";
+  type_err "true and 1";
+  type_err "1 = true";
+  type_err "not 1";
+  type_err "-true";
+  type_err "1 2";
+  type_err "y";
+  type_err "\\x -> x x";
+  type_err "[1; true]";
+  type_err "true :: [1]";
+  type_err "1 :: 2";
+  type_err "hd 1";
+  (* lambda-bound variables are monomorphic *)
+  type_err "(\\id -> id id 1) (\\x -> x)";
+  (* regression: f must be int -> int, not int -> 'a *)
+  type_err "let f x = -x in not (f 1)"
+;;
+
+let syntax_errors () =
+  syntax_err "let x = in 5";
+  syntax_err "\\ -> 1";
+  syntax_err "\\x -> y -> x";
+  syntax_err "1 +";
+  syntax_err "(1";
+  syntax_err "1 < 2 < 3";
+  syntax_err "[1; 2;]";
+  syntax_err "007";
+  syntax_err "12abc";
+  syntax_err "1 $ 2";
+  syntax_err "(* unterminated";
+  syntax_err "1 *) 2"
+;;
+
+let lexing () =
+  eval_ok "1 (* comment *) + 2" "3";
+  eval_ok "1 (* outer (* nested *) still outer *) + 2" "3";
+  eval_ok "let x_1 = 4 in x_1" "4";
+  eval_ok "let letx = 1 in letx" "1";
+  eval_ok "1\r\n+\t2" "3"
+;;
+
+let () =
+  arithmetic ();
+  booleans ();
+  short_circuit ();
+  functions ();
+  scoping ();
+  let_polymorphism ();
+  lists ();
+  runtime_errors ();
+  types ();
+  type_errors ();
+  syntax_errors ();
+  lexing ();
+  Printf.printf "%d/%d passed\n" (!total - !failures) !total;
+  if !failures > 0 then exit 1
+;;

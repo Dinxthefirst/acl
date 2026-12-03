@@ -1,6 +1,6 @@
 module Pos = Position
 
-type ident = Ident of { id : string }
+type ident = string
 
 type binop =
   | Plus
@@ -16,6 +16,7 @@ type binop =
   | Le
   | Gt
   | Ge
+  | Cons
 
 type unop =
   | Neg
@@ -27,7 +28,6 @@ type expr =
   | Bool of { bool : bool }
   | Abs of
       { x : ident
-      ; vs : ident list
       ; e : expr
       }
   | App of
@@ -36,7 +36,6 @@ type expr =
       }
   | Let of
       { id : ident
-      ; vs : ident list
       ; e1 : expr
       ; e2 : expr
       }
@@ -49,7 +48,6 @@ type expr =
       { op : unop
       ; expr : expr
       }
-
-(* | LetRec of { id : ident ; vs : ident list ; e1 : expr ; e2 : expr } *)
+  | Nil
 
 type program = expr

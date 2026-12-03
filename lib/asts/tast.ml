@@ -1,4 +1,4 @@
-type ident = Ident of { id : string }
+type ident = Ast.ident
 
 type tyCon =
   | Int
@@ -16,30 +16,13 @@ type tau =
   | TList of { tp : tau }
 
 type typeScheme =
-  | Tau of tau
-  | TPoly of
-      { var : tyVar
-      ; tps : typeScheme
+  | Forall of
+      { vars : tyVar list
+      ; tp : tau
       }
 
-type binop =
-  | Plus
-  | Minus
-  | Mul
-  | Div
-  | Rem
-  | And
-  | Or
-  | Eq
-  | Neq
-  | Lt
-  | Le
-  | Gt
-  | Ge
-
-type unop =
-  | Neg
-  | Not
+type binop = Ast.binop
+type unop = Ast.unop
 
 type expr =
   | Var of
@@ -60,6 +43,7 @@ type expr =
       }
   | Let of
       { id : ident
+      ; scheme : typeScheme
       ; e1 : expr
       ; e2 : expr
       ; tp : tau
@@ -75,8 +59,6 @@ type expr =
       ; expr : expr
       ; tp : tau
       }
-
-(* | LetRec of { id : ident ; vs : ident list ; e1 : expr ; e2 : expr ; tp :
-   mu t1. t2} *)
+  | Nil of { tp : tau }
 
 type program = expr

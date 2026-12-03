@@ -1,82 +1,158 @@
 # ACL - a coding language
 
-A programming language using the hindly-milner type system
+ACL (**A** **C**oding **L**anguage) is a small functional programming language with Hindley–Milner type inference.
 
 ## Features
 
-The language is built on lambda calculus with let-polymorphism.
-Syntactic sugar for function binding in the let expression and binary/unary operations is also added.
+ACL is built on the lambda calculus with let-polymorphism. Every program is
+type checked before it runs, and types are inferred — no annotations are needed.
 
-### Examples
+- Integers (64-bit) and booleans
+- First-class functions, closures and currying
+- Let-polymorphism (`let id x = x in id id 1`)
+- Lists with literal syntax `[1; 2; 3]` and cons `::`
+- Built-in list functions `hd`, `tl`, `rev`, `null`
+- Syntactic sugar for multi-argument lambdas and function bindings
 
-A lambda abstraction is of the form
+### Lambda abstractions
+
+A lambda abstraction is written
 
 ```
 \x -> x + 1
 ```
 
-which translates to $\lambda x . x + 1$ in lambda calculus.
+which corresponds to $\lambda x . x + 1$ and has type `int -> int`.
 
-Lambda abstractions body can contain additional lambda abstractions
-
-```
-\x -> y -> x + y
-```
-
-or
+Multiple parameters can be listed, or lambdas nested:
 
 ```
 \x y -> x + y
+\x -> \y -> x + y
 ```
 
-which translates to $\lambda x. \lambda y. x + y$.
+Both correspond to $\lambda x. \lambda y. x + y$ and have type `int -> int -> int`.
 
-Let expressions can bind variables
+### Let expressions
+
+`let` binds a name in an expression:
 
 ```
 let x = 1 in x
 ```
 
-Let expressions can also bind lambda abstractions
+Functions can be bound as lambdas, or with their parameters written directly
+after the name. These two are equivalent:
 
 ```
 let inc = \x -> x + 1 in inc
+let inc x = x + 1 in inc
 ```
 
-which is the function which adds two integers together.
+`inc` adds one to its argument and has type `int -> int`.
 
-The function can also have the variables of the lambda abstraction as arguments
+### Application
 
-```
-let inc' x = x + 1 in inc'
-```
-
-which is equivalent to `inc`.
-
-Application is of the form
+Application is juxtaposition and associates to the left:
 
 ```
-inc 1
+inc 1                              (* 2 *)
+(\x -> x + 1) 1                    (* 2 *)
+let add x y = x + y in add 2 3     (* 5 *)
 ```
 
-which increments one and results in the value `2`. In pure lambda calculus with binary operations it is equivalant to
+Functions are curried, so partial application works:
 
 ```
-(\x -> x + 1) 1
+let add x y = x + y in
+let inc = add 1 in
+inc 41                             (* 42 *)
 ```
 
-Let expressions can also be polymorphic
+### Polymorphism
+
+Names bound by `let` are generalized, so they can be used at several types:
 
 ```
-let id x = x in id
+let id x = x in id id 1            (* 1 *)
 ```
 
-This function returns function which returns itself no matter the type of the argument of the function.
+Here `id` has type `∀a. a -> a`, and is used both at `int -> int` and at
+`(int -> int) -> (int -> int)`.
+
+Lambda-bound variables are monomorphic, so the same program written with a
+lambda is rejected by the type checker:
+
+```
+(\id -> id id 1) (\x -> x)         (* type error *)
+```
+
+### Lists
+
+```
+[]                                 (* type: [a] *)
+[1; 2; 3]                          (* type: [int] *)
+1 :: 2 :: []                       (* [1; 2] *)
+\x xs -> x :: xs                   (* type: a -> [a] -> [a] *)
+```
+
+All elements of a list must have the same type, so `[1; true]` is a type error.
+
+Built-in functions:
+
+| Function | Type          | Description                       |
+| -------- | ------------- | --------------------------------- |
+| `hd`     | `[a] -> a`    | First element (error on `[]`)     |
+| `tl`     | `[a] -> [a]`  | All but the first (error on `[]`) |
+| `rev`    | `[a] -> [a]`  | Reverse a list                    |
+| `null`   | `[a] -> bool` | Is the list empty?                |
+
+### Operators
+
+From lowest to highest precedence:
+
+| Operator                   | Associativity | Types                        |
+| -------------------------- | ------------- | ---------------------------- |
+| `let ... in`, `\ ... ->`   | extend right  |                              |
+| `or`                       | left          | `bool -> bool -> bool`       |
+| `and`                      | left          | `bool -> bool -> bool`       |
+| `=` `<>` `<` `<=` `>` `>=` | none          | see below                    |
+| `::`                       | right         | `a -> [a] -> [a]`            |
+| `+` `-`                    | left          | `int -> int -> int`          |
+| `*` `/` `mod`              | left          | `int -> int -> int`          |
+| unary `-`, `not`           | prefix        | `int -> int`, `bool -> bool` |
+| application                | left          |                              |
+
+- `<`, `<=`, `>` and `>=` compare integers.
+- `=` and `<>` compare two values of the same type structurally (integers,
+  booleans and lists). Comparing functions is a runtime error.
+- `and` and `or` short-circuit: `null xs or hd xs = 0` never calls `hd` on an
+  empty list.
+- Comparisons do not chain: `1 < 2 < 3` is a syntax error.
+- `f -1` parses as subtraction; write `f (-1)` to pass a negative number.
+
+### Lexical syntax
+
+- Identifiers start with a letter or `_`, followed by letters, digits or `_`.
+- Integer literals are decimal without leading zeros (`0`, `42`, not `007`).
+- Keywords: `let`, `in`, `true`, `false`, `not`, `and`, `or`, `mod`.
+- Comments are written `(* ... *)` and can be nested.
+
+### Errors
+
+Errors are reported with file, line and column:
+
+- **Syntax errors** from the lexer or parser.
+- **Type errors**, e.g. `1 + true`, applying a non-function, or infinite types
+  such as `\x -> x x`.
+- **Runtime errors** in well-typed programs: division or `mod` by zero, `hd []`,
+  `tl []`, and comparing functions with `=`.
 
 ## Tools
 
-Built using ocaml and using the dune build system for ocaml.
-The Menhir LR(1) parser is used to turn program text into AST.
+Written in OCaml and built with Dune.
+The lexer is generated with ocamllex and the parser with the Menhir LR(1)
+parser generator, which turns program text into an AST.
 
 ## Develop using Dune
 
@@ -86,7 +162,7 @@ To build the project
 dune build
 ```
 
-To test the project
+To run the tests
 
 ```
 dune test
@@ -95,35 +171,42 @@ dune test
 To type check a file
 
 ```
-dune exec sem [FILE]
+dune exec acl -- sem FILE
 ```
 
 To run a file
 
 ```
-dune exec run [FILE]
+dune exec acl -- run FILE
 ```
 
-## Devolop using Nix
-
-To enter the devolpment shell
+To get the abstract syntax tree
 
 ```
-nix develop .
+dune exec acl -- ast FILE
 ```
 
-Then all dune commands are avaible to use
+## Develop using Nix
 
-## Further Work
+To enter the development shell
 
-- Recursive types (`let rec`)
-  - mu a . t (replaces instances of a in t with t)
-- Lists
+```
+nix develop
+```
+
+Then all Dune commands are available.
+
+## Further work
+
 - If-then-else
+- Recursive bindings (`let rec`), needed to write functions such as `map` and
+  `length`
+- Pattern matching on lists
+- Source positions in type errors
+- Recursive types (`μa. t`, which unfolds to `t[μa. t / a]`)
 
 ## Based on
 
 [Operational Semantics and Polymorphic Type Inference](https://era.ed.ac.uk/items/cabb5760-1575-40be-83cd-0de78cec344e/full)
 
 [A Machine-Oriented Logic Based on the Resolution Principle](https://dl.acm.org/doi/10.1145/321250.321253)
-

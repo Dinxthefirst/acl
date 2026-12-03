@@ -1,7 +1,3 @@
-let string_of_ident (Ident { id } : Tast.ident) : string =
-  "Ident { id = " ^ id ^ " }"
-;;
-
 let string_of_tycon : Tast.tyCon -> string = function
   | Int -> "Int"
   | Bool -> "Bool"
@@ -19,10 +15,13 @@ let rec string_of_tau : Tast.tau -> string = function
   | TList { tp } -> "TList { tp = " ^ string_of_tau tp ^ " }"
 ;;
 
-let rec string_of_typescheme : Tast.typeScheme -> string = function
-  | Tau tp -> "Tau ( " ^ string_of_tau tp ^ " )"
-  | TPoly { var; tps } ->
-    "TPoly { var = " ^ var ^ " ; tps = " ^ string_of_typescheme tps ^ " }"
+let string_of_typescheme : Tast.typeScheme -> string = function
+  | Forall { vars; tp } ->
+    "Forall { vars = "
+    ^ String.concat "; " vars
+    ^ " ; tp = "
+    ^ string_of_tau tp
+    ^ " }"
 ;;
 
 let string_of_binop : Tast.binop -> string = function
@@ -39,6 +38,7 @@ let string_of_binop : Tast.binop -> string = function
   | Le -> "Le"
   | Gt -> "Gt"
   | Ge -> "Ge"
+  | Cons -> "Cons"
 ;;
 
 let string_of_unop : Tast.unop -> string = function
@@ -48,12 +48,12 @@ let string_of_unop : Tast.unop -> string = function
 
 let rec string_of_expr : Tast.expr -> string = function
   | Var { id; tp } ->
-    "Var { id = " ^ string_of_ident id ^ " ; tp = " ^ string_of_tau tp ^ " }"
+    "Var { id = " ^ id ^ " ; tp = " ^ string_of_tau tp ^ " }"
   | Int { int } -> "Int { int = " ^ Int64.to_string int ^ " }"
   | Bool { bool } -> "Bool { bool = " ^ string_of_bool bool ^ " }"
   | Abs { x; e; tp } ->
     "Abs { x = "
-    ^ string_of_ident x
+    ^ x
     ^ " ; e = "
     ^ string_of_expr e
     ^ " ; tp = "
@@ -67,9 +67,11 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | Let { id; e1; e2; tp } ->
+  | Let { id; scheme; e1; e2; tp } ->
     "Let { id = "
-    ^ string_of_ident id
+    ^ id
+    ^ " ; scheme = "
+    ^ string_of_typescheme scheme
     ^ " ; e1 = "
     ^ string_of_expr e1
     ^ " ; e2 = "
@@ -94,6 +96,8 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ string_of_expr expr
     ^ " ; tp = "
     ^ string_of_tau tp
+    ^ " }"
+  | Nil { tp } -> "Nil {tp = " ^ string_of_tau tp ^ " }"
 ;;
 
 let string_of_program : Tast.program -> string = string_of_expr

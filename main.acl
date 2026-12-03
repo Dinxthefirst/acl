@@ -1,0 +1,2 @@
+let id1 = \x -> x in
+id1

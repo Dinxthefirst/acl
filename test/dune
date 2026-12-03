@@ -1,2 +1,4 @@
 (test
- (name test_acl))
+ (name test_acl)
+ (modules test_acl)
+ (libraries asts parsing semant eval))

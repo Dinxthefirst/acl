@@ -13,36 +13,43 @@ let init_lexer filename =
   input, filebuf
 ;;
 
+let error_exit code (p : Lexing.position) msg =
+  Printf.eprintf
+    "%s:%d:%d: %s\n%!"
+    p.pos_fname
+    p.pos_lnum
+    (p.pos_cnum - p.pos_bol + 1)
+    msg;
+  exit code
+;;
+
 let parse file =
-  let input, filebuf = init_lexer file in
-  let lex_res =
+  let input, filebuf =
+    try init_lexer file with
+    | Sys_error msg ->
+      Printf.eprintf "%s\n%!" msg;
+      exit 1
+  in
+  let res =
     try Parser.prog Lexer.token filebuf with
-    | Lexer.Err msg ->
-      Printf.eprintf
-        "Error in file %s at position %d:%d\n%s\n%!"
-        filebuf.lex_start_p.pos_fname
-        filebuf.lex_start_p.pos_lnum
-        (filebuf.lex_start_p.pos_cnum - filebuf.lex_start_p.pos_bol)
-        msg;
-      exit 10
+    | Lexer.Err (p, msg) -> error_exit 10 p msg
     | Parser.Error ->
-      Printf.eprintf
-        "%s:%d:%d - %d:%d syntax error: '%s'\n%!"
-        filebuf.lex_start_p.pos_fname
-        filebuf.lex_start_p.pos_lnum
-        (filebuf.lex_start_p.pos_cnum - filebuf.lex_start_p.pos_bol)
-        filebuf.lex_curr_p.pos_lnum
-        (filebuf.lex_curr_p.pos_cnum - filebuf.lex_curr_p.pos_bol)
-        (Lexing.lexeme filebuf);
-      exit 20
+      let tok =
+        match Lexing.lexeme filebuf with
+        | "" -> "end of file"
+        | s -> "'" ^ s ^ "'"
+      in
+      error_exit 20 filebuf.lex_start_p ("syntax error at " ^ tok)
   in
   close_in input;
-  lex_res
+  res
 ;;
 
 let semant prog =
-  let tprog = Semant.infer_program prog in
-  tprog
+  try Semant.infer_program prog with
+  | Semant.Type_error err ->
+    Printf.eprintf "type error: %s\n%!" err;
+    exit 30
 ;;
 
 let tree_of_SO prog = Pbox.result_to_tree prog

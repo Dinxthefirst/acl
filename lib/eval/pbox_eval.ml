@@ -20,7 +20,7 @@ let make_binding s =
   PBox.line_with_style (PBox.Style.fg_color PBox.Style.Magenta) s
 ;;
 
-let ident_info (Tast.Ident { id }) =
+let ident_info id =
   PBox.line_with_style (PBox.Style.fg_color PBox.Style.Red) id
 ;;
 
@@ -28,8 +28,8 @@ let valve_info v =
   PBox.line_with_style (PBox.Style.fg_color PBox.Style.Yellow) v
 ;;
 
-let basval_to_node (b : SO.basval) =
-  match b with
+let rec value_derivation_node (v : SO.value) =
+  match v with
   | Int int ->
     PBox.hlist
       ~bars:false
@@ -42,18 +42,13 @@ let basval_to_node (b : SO.basval) =
       [ make_type "Bool: "
       ; valve_info (Printf.sprintf "%s" (string_of_bool bool))
       ]
-  | Done -> PBox.hlist ~bars:false [ make_type "Done" ]
-;;
-
-let rec value_derivation_node (v : SO.value) =
-  match v with
-  | Base b -> PBox.tree (make_value "Baseval") [ basval_to_node b ]
   | Closure { x; e; env } ->
     PBox.tree
       (make_value "Closure")
       [ ident_info x; tast_env_derivation_node e; env_derivation_node env ]
   | List { vs } ->
     PBox.tree (make_value "List") (List.map value_derivation_node vs)
+  | Prim _ -> PBox.tree (make_value "Prim") []
 
 and binding s (v : SO.value) =
   PBox.hlist
@@ -68,8 +63,8 @@ and tast_env_derivation_node (t : Tast.expr) = Pbox.expr_derivation_node t
 
 let value_to_tree (v : SO.value) : string =
   match v with
-  | Base (Int c) -> Int64.to_string c
-  | Base (Bool b) -> string_of_bool b
+  | Int c -> Int64.to_string c
+  | Bool b -> string_of_bool b
   | _ ->
     PrintBox_text.to_string
       (PBox.tree
@@ -93,8 +88,8 @@ let result_to_tree_testing (v : (SO.result, 'a) result) : string option =
   match v with
   | Ok v ->
     (match v with
-     | SO.Value (Base (Int c)) -> Some (Int64.to_string c)
-     | SO.Value (Base (Bool b)) -> Some (string_of_bool b)
+     | SO.Value (Int c) -> Some (Int64.to_string c)
+     | SO.Value (Bool b) -> Some (string_of_bool b)
      | Wrong e ->
        Some
          (PrintBox_text.to_string

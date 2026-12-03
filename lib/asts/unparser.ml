@@ -19,36 +19,39 @@ let rec string_of_type (tp : Tast.tau) : string =
     ^ " list"
 ;;
 
-let rec string_of_scheme (scheme : Tast.typeScheme) : string =
-  match scheme with
-  | Tau t -> string_of_type t
-  | TPoly { var; tps } -> string_of_tyvar var ^ "." ^ string_of_scheme tps
+let string_of_scheme : Tast.typeScheme -> string = function
+  | Forall { vars; tp } ->
+    "∀" ^ String.concat "," vars ^ "." ^ string_of_type tp
 ;;
 
-let string_of_binop = function
-  | Tast.Plus -> "+"
-  | Tast.Minus -> "-"
-  | Tast.Mul -> "*"
-  | Tast.Div -> "-"
-  | Tast.Rem -> "%"
-  | Tast.Or -> "or"
-  | Tast.And -> "and"
-  | Tast.Eq -> "=="
-  | Tast.Neq -> "!="
-  | Tast.Lt -> "<"
-  | Tast.Le -> "<="
-  | Tast.Gt -> ">"
-  | Tast.Ge -> ">="
+let string_of_binop : Tast.binop -> string = function
+  | Plus -> "+"
+  | Minus -> "-"
+  | Mul -> "*"
+  | Div -> "-"
+  | Rem -> "%"
+  | Or -> "or"
+  | And -> "and"
+  | Eq -> "=="
+  | Neq -> "!="
+  | Lt -> "<"
+  | Le -> "<="
+  | Gt -> ">"
+  | Ge -> ">="
+  | Cons -> "::"
 ;;
 
-let string_of_unop = function Tast.Neg -> "-" | Tast.Not -> "not "
+let string_of_unop : Tast.unop -> string = function
+  | Neg -> "-"
+  | Not -> "not "
+;;
 
 let rec string_of_expr (texpr : Tast.expr) : string =
   match texpr with
   | Int { int } -> Int64.to_string int
   | Bool { bool } -> string_of_bool bool
-  | Var { id = Ident { id }; _ } -> id
-  | Abs { x = Ident { id }; e; tp } ->
+  | Var { id; _ } -> id
+  | Abs { x = id; e; tp } ->
     "\\" ^ id ^ " : " ^ string_of_type tp ^ " -> " ^ string_of_expr e
   | App { e1; e2; tp } ->
     "("
@@ -58,12 +61,12 @@ let rec string_of_expr (texpr : Tast.expr) : string =
     ^ " : "
     ^ string_of_type tp
     ^ ")"
-  | Let { id = Ident { id }; e1; e2; tp } ->
+  | Let { id; scheme; e1; e2; _ } ->
     "("
     ^ "let "
     ^ id
     ^ " : "
-    ^ string_of_type tp
+    ^ string_of_scheme scheme
     ^ " = "
     ^ string_of_expr e1
     ^ " in "
@@ -79,4 +82,5 @@ let rec string_of_expr (texpr : Tast.expr) : string =
     ^ ")"
   | UnOp { op; expr; _ } ->
     "(" ^ string_of_unop op ^ string_of_expr expr ^ ")"
+  | Nil { tp = _ } -> "Nil"
 ;;

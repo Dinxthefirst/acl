@@ -4,33 +4,36 @@ module E = Util.Env
 module StringMap = Map.Make (String)
 
 (* Sematic Objects (Dynamic Semantics) *)
-type basval =
+type value =
   | Int of int64
   | Bool of bool
-  | Done
-
-type value =
-  | Base of basval
   | Closure of
       { x : Tast.ident
       ; e : Tast.expr
       ; env : value E.environment
       }
   | List of { vs : value list }
+  | Prim of
+      { name : string
+      ; f : value -> result
+      }
 
-type result =
+and result =
   | Value of value
   | Wrong of string
 
-let string_of_basval = function
+let rec string_of_value = function
   | Int int -> Int64.to_string int
   | Bool bool -> string_of_bool bool
-  | Done -> "done"
+  | Closure _ | Prim _ -> "<fun>"
+  | List { vs } ->
+    "[" ^ String.concat "; " (List.map string_of_value vs) ^ "]"
 ;;
 
-let rec string_of_value = function
-  | Base b -> string_of_basval b
-  | Closure { x = Ident { id = x }; e; env } ->
+let _debug_string_of_value = function
+  | Int int -> Int64.to_string int
+  | Bool bool -> string_of_bool bool
+  | Closure { x; e; env } ->
     "Closure { x = "
     ^ x
     ^ "; e = "
@@ -39,7 +42,8 @@ let rec string_of_value = function
     ^ E.string_of_env string_of_value env
     ^ " }"
   | List { vs } ->
-    "[" ^ String.concat " ; " (List.map string_of_value vs) ^ "]"
+    "[" ^ String.concat "; " (List.map string_of_value vs) ^ "]"
+  | Prim _ -> ""
 ;;
 
 let string_of_result = function

@@ -1,18 +1,7 @@
 (executable
- (public_name acl_run)
- (name run)
+ (public_name acl)
+ (name main)
  (libraries lib))
-
-(executable
- (public_name acl_sem)
- (name sem)
- (libraries lib))
-
-(install
- (section bin)
- (files
-  (run.exe as run)
-  (sem.exe as sem)))
 
 (env
  (dev
