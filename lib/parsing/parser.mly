@@ -4,6 +4,7 @@
 
   let mk loc kind = { kind; loc = Pos.make_pos loc }
   let abs loc xs e = List.fold_right (fun x e -> mk loc (Abs {x; e})) xs e
+  let mkp loc pkind = { pkind; ploc = Pos.make_pos loc }
 %}
 
 
@@ -11,6 +12,7 @@
 
 %token <int64> INT_LIT
 %token <string> IDENT
+%token <string> UIDENT
 %token <bool> BOOL_LIT
 
 %token PLUS MINUS MUL DIV REM
@@ -27,6 +29,8 @@
 %token LET IN
 %token REC
 
+%token MATCH WITH BAR UNDERSCORE // TYPE
+
 %token IF THEN ELSE
 
 %token CONS "::"
@@ -38,6 +42,8 @@
 %type <expr> app atomic expr 
 
 %nonassoc LET
+%nonassoc below_BAR
+%nonassoc BAR
 %nonassoc ELSE
 %right ARROW
 %left OR
@@ -91,10 +97,38 @@ expr:
 | LET REC id = IDENT vs = list(IDENT) EQ e1 = expr IN e2 = expr %prec LET
     {mk $loc (LetRec {id; e1 = abs $loc vs e1; e2})}
 | IF c = expr THEN t = expr ELSE e = expr {mk $loc (If {cond = c; thn = t; els = e})}
+| MATCH scrut = expr WITH option(BAR) cases = cases 
+    {mk $loc (Match {scrut; cases})}
 | l = expr "::" r = expr {mk $loc (BinOp {l; op = Cons; r})}
 | l = expr op = binop r = expr {mk $loc (BinOp {l; op; r})}
 | op = unop expr = expr %prec UNOP {mk $loc (UnOp {op; expr})}
 | app {$1}
+
+cases:
+| c = case %prec below_BAR {[c]}
+| c = case BAR cs = cases {c :: cs}
+
+case:
+| pat = pattern "->" body = expr {{pat; body}}
+
+pattern:
+| hd = pat_app "::" tl = pattern {mkp $loc (PCons {hd; tl})}
+| pat_app {$1}
+
+pat_app:
+| con = UIDENT args = nonempty_list(pat_atom) {mkp $loc (PCon {con; args})}
+| pat_atom {$1}
+
+pat_atom:
+| UNDERSCORE {mkp $loc PWild}
+| x = IDENT {mkp $loc (PVar x)}
+| i = INT_LIT {mkp $loc (PInt i)}
+| b = BOOL_LIT {mkp $loc (PBool b)}
+| con = UIDENT {mkp $loc (PCon {con; args = []})}
+| "[" ps = separated_list(";", pattern) "]"
+    {List.fold_right (fun hd tl -> mkp $loc (PCons {hd; tl})) ps (mkp $loc PNil)}
+| "(" p1 = pattern "," p2 = pattern ")" {mkp $loc (PPair {fst = p1; snd = p2})}
+| "(" p = pattern ")" {p}
 
 prog:
 | e = expr EOF {e}

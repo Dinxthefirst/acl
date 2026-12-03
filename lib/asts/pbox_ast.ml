@@ -113,6 +113,7 @@ let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
       ; expr_derivation_node e2
       ; type_derivation_node tp
       ]
+  | Match _ -> PBox.tree (make_expr "Match") []
 
 and lval_derivation_node ident =
   PBox.hlist ~bars:false [ make_expr "Var: "; ident_info ident ]

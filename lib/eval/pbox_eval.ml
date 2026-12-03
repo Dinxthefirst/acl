@@ -73,11 +73,7 @@ let value_to_tree (v : SO.value) : string =
   match v with
   | Int c -> Int64.to_string c
   | Bool b -> string_of_bool b
-  | _ ->
-    PrintBox_text.to_string
-      (PBox.tree
-         (PBox.line_with_style prog_header_style "Value")
-         [ value_derivation_node v ])
+  | _ -> PrintBox_text.to_string (value_derivation_node v)
 ;;
 
 let result_to_tree_testing (v : (SO.value, 'a) result) : string option =

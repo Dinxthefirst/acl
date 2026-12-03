@@ -9,8 +9,11 @@
 let boolean = "true" | "false"
 let digit = ['0'-'9']
 let integer = ('0' | ['1'-'9']digit*)
-let letter = ['a'-'z' 'A'-'Z']
-let id = (letter | '_') (letter | digit | '_')* 
+let lower = ['a'-'z']
+let upper = ['A'-'Z']
+let letter = lower | upper
+let id  = (lower | '_') (letter | digit | '_')*
+let uid = upper (letter | digit | '_')*
 let bad_int = '0' digit+
 let bad_num = digit+ (letter | '_') (letter | digit | '_')*
 
@@ -43,6 +46,12 @@ rule token = parse
 | "then" {THEN}
 | "else" {ELSE}
 | "rec" {REC}
+(* | "type"  {TYPE} *)
+| "match" {MATCH}
+| "with"  {WITH}
+| "|"     {BAR}
+| "_"     {UNDERSCORE}
+| uid as i {UIDENT i}
 | "\\" {LAMBDA}
 | "->" {ARROW}
 | "::" {CONS}

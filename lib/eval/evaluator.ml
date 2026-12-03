@@ -54,6 +54,24 @@ let eval_unop (op : Tast.unop) (v : SO.value) : SO.value =
   | _ -> SO.fail ("Invalid operand: " ^ SO.string_of_value v)
 ;;
 
+let rec match_pat (p : Asts.Ast.pattern) (v : SO.value)
+  : (string * SO.value) list option
+  =
+  let both p1 v1 p2 v2 =
+    Option.bind (match_pat p1 v1) (fun b1 ->
+      Option.map (fun b2 -> b1 @ b2) (match_pat p2 v2))
+  in
+  match p.pkind, v with
+  | PWild, _ -> Some []
+  | PVar x, v -> Some [ x, v ]
+  | PInt i, Int j -> if Int64.equal i j then Some [] else None
+  | PBool a, Bool b -> if a = b then Some [] else None
+  | PNil, List { vs = [] } -> Some []
+  | PCons { hd; tl }, List { vs = v :: vs } -> both hd v tl (List { vs })
+  | PPair { fst; snd }, Pair { fst = a; snd = b } -> both fst a snd b
+  | _ -> None
+;;
+
 let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
   match expr.kind with
   | Var id ->
@@ -105,6 +123,19 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
     let clo = SO.Closure { x; e; env; self = Some id } in
     eval (E.insert id clo env) e2
   | LetRec _ -> SO.fail "let rec: right-hand side is not a function"
+  | Match { scrut; cases } ->
+    let v = eval env scrut in
+    let rec try_cases = function
+      | [] -> SO.fail "match failure"
+      | ({ pat; body } : Tast.case) :: rest ->
+        (match match_pat pat v with
+         | Some binds ->
+           eval
+             (List.fold_left (fun e (x, v) -> E.insert x v e) env binds)
+             body
+         | None -> try_cases rest)
+    in
+    try_cases cases
 ;;
 
 let eval_program (prog : Tast.program) : SO.value =

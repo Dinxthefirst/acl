@@ -47,6 +47,20 @@ let string_of_unop : Tast.unop -> string = function
   | Not -> "not "
 ;;
 
+let rec string_of_pattern ({ pkind = kind; _ } : Ast.pattern) : string =
+  match kind with
+  | PWild -> "_"
+  | PVar id -> id
+  | PInt i -> Int64.to_string i
+  | PBool b -> string_of_bool b
+  | PNil -> "Nil"
+  | PCons { hd; tl } -> string_of_pattern hd ^ " :: " ^ string_of_pattern tl
+  | PPair { fst; snd } ->
+    "((" ^ string_of_pattern fst ^ "," ^ string_of_pattern snd ^ "))"
+  | PCon { con; args } ->
+    "(" ^ con ^ String.concat " " (List.map string_of_pattern args) ^ ")"
+;;
+
 let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
   match texpr with
   | Int { int } -> Int64.to_string int
@@ -105,4 +119,14 @@ let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
     ^ " in "
     ^ string_of_expr e2
     ^ ")"
+  | Match { scrut; cases } ->
+    "("
+    ^ "match "
+    ^ string_of_expr scrut
+    ^ " with "
+    ^ String.concat " | " (List.map string_of_case cases)
+    ^ ")"
+
+and string_of_case ({ pat; body } : Tast.case) : string =
+  string_of_pattern pat ^ " -> " ^ string_of_expr body
 ;;

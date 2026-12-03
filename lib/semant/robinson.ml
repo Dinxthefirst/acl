@@ -111,6 +111,12 @@ let generalize env (tau : Tast.tau) : Tast.typeScheme =
   Tast.Forall { vars; tp = tau }
 ;;
 
+let check_linear (p : Ast.pattern) binds =
+  let names = List.map fst binds in
+  if List.length (List.sort_uniq compare names) <> List.length names
+  then raise (Type_error (p.ploc, "variable bound twice in pattern"))
+;;
+
 let binop_scheme : Tast.binop -> Tast.typeScheme = function
   | Plus | Minus | Mul | Div | Rem -> mono (int @-> int @-> int)
   | Lt | Le | Gt | Ge -> mono (int @-> int @-> bool)
@@ -123,6 +129,35 @@ let unop_scheme : Tast.unop -> Tast.typeScheme = function
   | Neg -> mono (int @-> int)
   | Not -> mono (bool @-> bool)
 ;;
+
+let rec infer_pat (p : Ast.pattern)
+  : Sub.subst * Tast.tau * (Ast.ident * Tast.tau) list
+  =
+  match p.pkind with
+  | PWild -> Sub.id (), fresh_tyVar (), []
+  | PVar x ->
+    let a = fresh_tyVar () in
+    Sub.id (), a, [ x, a ]
+  | PInt _ -> Sub.id (), int, []
+  | PBool _ -> Sub.id (), bool, []
+  | PNil -> Sub.id (), list (fresh_tyVar ()), []
+  | PPair { fst; snd } ->
+    let s1, t1, b1 = infer_pat fst in
+    let s2, t2, b2 = infer_pat snd in
+    let s = s2 @@@ s1 in
+    s, pair (Sub.apply s t1) (Sub.apply s t2), b1 @ b2
+  | PCons { hd; tl } ->
+    let s1, t1, b1 = infer_pat hd in
+    let s2, t2, b2 = infer_pat tl in
+    let s = s2 @@@ s1 in
+    let s =
+      unify_at tl.ploc (Sub.apply s t2) (list (Sub.apply s t1)) @@@ s
+    in
+    s, Sub.apply s t2, b1 @ b2
+  | PCon _ -> raise (Type_error (p.ploc, "constructors not supported yet"))
+;;
+
+(* stage 3 *)
 
 let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
   let node tp kind = tp, Tast.{ kind; tp; loc = expr.loc } in
@@ -224,6 +259,35 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
   | LetRec { e1; _ } ->
     raise
       (Type_error (e1.loc, "right-hand side of let rec must be a function"))
+  | Match { scrut; cases } ->
+    let s, ts, scrut = infer_type env scrut in
+    let res = fresh_tyVar () in
+    let s, cases =
+      List.fold_left
+        (fun (s, acc) ({ pat; body } : Ast.case) ->
+           let sp, tp, binds = infer_pat pat in
+           check_linear pat binds;
+           let s = sp @@@ s in
+           let s =
+             unify_at pat.ploc (Sub.apply s tp) (Sub.apply s ts) @@@ s
+           in
+           let env' =
+             List.fold_left
+               (fun e (x, t) -> TE.insert x (mono (Sub.apply s t)) e)
+               (Sub.apply_env s env)
+               binds
+           in
+           let sb, tb, body = infer_type env' body in
+           let s = sb @@@ s in
+           let s = unify_at body.loc (Sub.apply s res) tb @@@ s in
+           s, ({ pat; body } : Tast.case) :: acc)
+        (s, [])
+        cases
+    in
+    let tp, e =
+      node (Sub.apply s res) (Match { scrut; cases = List.rev cases })
+    in
+    s, tp, e
 ;;
 
 let infer_program (expr : Ast.program) : Tast.program =

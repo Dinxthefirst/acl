@@ -79,5 +79,14 @@ and expr_kind =
       ; e1 : expr
       ; e2 : expr
       }
+  | Match of
+      { scrut : expr
+      ; cases : case list
+      }
+
+and case =
+  { pat : Ast.pattern
+  ; body : expr
+  }
 
 type program = expr

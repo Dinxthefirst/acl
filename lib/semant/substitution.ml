@@ -61,6 +61,15 @@ let rec apply_expr sub (e : Tast.expr) : Tast.expr =
         ; e1 = apply_expr sub e1
         ; e2 = apply_expr sub e2
         }
+    | Match { scrut; cases } ->
+      Match
+        { scrut = apply_expr sub scrut
+        ; cases =
+            List.map
+              (fun ({ pat; body } : Tast.case) ->
+                 ({ pat; body = apply_expr sub body } : Tast.case))
+              cases
+        }
   in
   { e with kind; tp = apply sub e.tp }
 ;;

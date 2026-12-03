@@ -22,6 +22,30 @@ type unop =
   | Neg
   | Not
 
+type pattern =
+  { pkind : pattern_kind
+  ; ploc : Pos.position
+  }
+
+and pattern_kind =
+  | PWild
+  | PVar of ident
+  | PInt of int64
+  | PBool of bool
+  | PNil
+  | PCons of
+      { hd : pattern
+      ; tl : pattern
+      }
+  | PPair of
+      { fst : pattern
+      ; snd : pattern
+      }
+  | PCon of
+      { con : ident
+      ; args : pattern list
+      }
+
 type expr =
   { kind : expr_kind
   ; loc : Pos.position
@@ -68,5 +92,14 @@ and expr_kind =
       ; e1 : expr
       ; e2 : expr
       }
+  | Match of
+      { scrut : expr
+      ; cases : case list
+      }
+
+and case =
+  { pat : pattern
+  ; body : expr
+  }
 
 type program = expr

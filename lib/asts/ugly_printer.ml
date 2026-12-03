@@ -52,6 +52,13 @@ let string_of_unop : Tast.unop -> string = function
   | Not -> "Not"
 ;;
 
+let string_of_pattern ({ pkind = kind; _ } : Ast.pattern) : string =
+  match kind with
+  | PWild -> "PWild"
+  | PVar id -> "PVar {id = " ^ id ^ " }"
+  | _ -> ""
+;;
+
 let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
   match expr with
   | Var id -> "Var { id = " ^ id ^ " ; tp = " ^ string_of_tau tp ^ " }"
@@ -130,6 +137,21 @@ let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
+  | Match { scrut; cases } ->
+    "Match { scrut = "
+    ^ string_of_expr scrut
+    ^ " ; cases = "
+    ^ "[ "
+    ^ String.concat " ; " (List.map string_of_case cases)
+    ^ " ]"
+    ^ " }"
+
+and string_of_case { pat; body } =
+  "Case { pat = "
+  ^ string_of_pattern pat
+  ^ " ; body = "
+  ^ string_of_expr body
+  ^ " }"
 ;;
 
 let string_of_program : Tast.program -> string = string_of_expr

@@ -341,6 +341,22 @@ let recursive () =
   eval_ok "let f x = x in let rec g y = f y in g 3" "3"
 ;;
 
+let pattern_matching () =
+  eval_ok "match [1; 2] with [] -> 0 | x :: _ -> x" "1";
+  eval_ok
+    "let rec len xs = match xs with [] -> 0 | _ :: t -> 1 + len t in len \
+     [1; 2; 3]"
+    "3";
+  eval_ok "match (1, true) with (n, b) -> if b then n else 0" "1";
+  eval_ok "match 3 with 0 -> false | _ -> true" "true";
+  eval_ok "match [1; 2] with [a; b] -> a + b | _ -> 0" "3";
+  type_ok "\\xs -> match xs with [] -> 0 | x :: _ -> x" "[int] -> int";
+  type_err "match 1 with true -> 0";
+  type_err "match [1] with [] -> 0 | x :: _ -> true";
+  type_err "match (1, 2) with (x, x) -> x";
+  eval_wrong "match [] with x :: _ -> x"
+;;
+
 let () =
   preludes_in_sync ();
   arithmetic ();
@@ -358,6 +374,7 @@ let () =
   pair ();
   if_then_else ();
   recursive ();
+  pattern_matching ();
   Printf.printf "%d/%d passed\n" (!total - !failures) !total;
   if !failures > 0 then exit 1
 ;;
