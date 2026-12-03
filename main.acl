@@ -1,8 +1,24 @@
 type option a = None | Some a in
+type tree a = Leaf | Node (tree a) a (tree a) in
 
-let div x y = 
-    match y with
-    | 0 -> None
-    | v -> Some (x / v)
+let rec insert x t = match t with
+  | Leaf -> Node Leaf x Leaf
+  | Node l y r ->
+      if x < y then Node (insert x l) y r
+      else Node l y (insert x r)
 in
-(div 4 2, div 1 0)
+let to_list t =
+  let rec go t acc = match t with
+    | Leaf -> acc
+    | Node l x r -> go l (x :: go r acc)
+  in go t []
+in
+let rec find p xs = match xs with
+  | [] -> None
+  | x :: rest -> if p x then Some x else find p rest
+in
+let sort xs = to_list (foldl (\t x -> insert x t) Leaf xs) in
+let sorted = sort [5; 2; 8; 1; 9] in
+match find (\x -> x > 4) sorted with
+  | None -> (0, sorted)
+  | Some x -> (x, sorted)

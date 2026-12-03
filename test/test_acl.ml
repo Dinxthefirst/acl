@@ -7,9 +7,10 @@ module SO = Eval.Semobj
 
 (* ---------- pipeline ---------- *)
 
-let parse src = Parser.prog Lexer.token (Lexing.from_string src)
-let typecheck src = Semant.Robinson.infer_program (parse src)
-let run src = Eval.Evaluator.eval_program (typecheck src)
+let parse src = Parsing.Parse.from_string src
+let tenv, venv = Library.initial_envs ()
+let typecheck src = Semant.Robinson.infer_program ~env:tenv (parse src)
+let run src = Eval.Evaluator.eval_program ~env:venv (typecheck src)
 
 (* ---------- printers (independent of Unparser/Semobj formats) ---------- *)
 
@@ -88,21 +89,37 @@ let guard src f =
   | e -> report src ("unexpected exception: " ^ Printexc.to_string e)
 ;;
 
-let preludes_in_sync () =
+let builtins_consistent () =
   incr total;
-  let names l = List.map fst l |> List.sort_uniq String.compare in
+  let names l = List.map fst l |> List.sort String.compare in
   let typed = names Semant.Prelude.builtins in
   let impl = names Eval.Prelude.builtins in
+  let lib = names Library.sources in
   let missing a b = List.filter (fun n -> not (List.mem n b)) a in
-  match missing typed impl, missing impl typed with
-  | [], [] -> ()
-  | no_impl, no_type ->
+  let dups l =
+    let rec go = function
+      | a :: (b :: _ as rest) -> if a = b then a :: go rest else go rest
+      | _ -> []
+    in
+    List.sort_uniq String.compare (go l)
+  in
+  let problems =
+    [ "typed but not implemented", missing typed impl
+    ; "implemented but not typed", missing impl typed
+    ; "library shadows prim", List.filter (fun n -> List.mem n typed) lib
+    ; "duplicate library name", dups lib
+    ]
+    |> List.filter (fun (_, ns) -> ns <> [])
+  in
+  if problems <> []
+  then
     report
-      "prelude"
-      (Printf.sprintf
-         "typed but not implemented: [%s]; implemented but not typed: [%s]"
-         (String.concat ", " no_impl)
-         (String.concat ", " no_type))
+      "builtins"
+      (String.concat
+         "; "
+         (List.map
+            (fun (what, ns) -> what ^ ": [" ^ String.concat ", " ns ^ "]")
+            problems))
 ;;
 
 (* program evaluates to a value printing as [expected] *)
@@ -140,8 +157,9 @@ let type_err src =
   | exception e ->
     report src ("parse failed, expected type error: " ^ Printexc.to_string e)
   | ast ->
-    (match Semant.Robinson.infer_program ast with
-     | exception _ -> ()
+    (match Semant.Robinson.infer_program ~env:tenv ast with
+     | exception Semant.Robinson.Type_error _ -> ()
+     | exception e -> report src ("wrong exception: " ^ Printexc.to_string e)
      | texpr -> report src ("expected type error, got " ^ show_type texpr.tp))
 ;;
 
@@ -343,12 +361,12 @@ let recursive () =
   type_ok
     "let rec len xs = if is_empty xs then 0 else 1 + len (tl xs) in len"
     "[a] -> int";
-  eval_ok "let rec f f = f + 1 in f 1" "2";
   (* param shadows self *)
-  type_err "let rec x = x + 1 in x";
+  eval_ok "let rec f f = f + 1 in f 1" "2";
   (* rhs not a lambda *)
-  type_err "let rec f x = f in f";
+  type_err "let rec x = x + 1 in x";
   (* infinite type *)
+  type_err "let rec f x = f in f";
   eval_ok "let f x = x in let rec g y = f y in g 3" "3"
 ;;
 
@@ -391,8 +409,74 @@ let type_constructors () =
   type_err "Foo"
 ;;
 
+let library () =
+  type_ok "map" "(a -> b) -> [a] -> [b]";
+  type_ok "filter" "(a -> bool) -> [a] -> [a]";
+  type_ok "foldl" "(a -> b -> a) -> a -> [b] -> a";
+  type_ok "length" "[a] -> int";
+  eval_ok "map (\\x -> x * 2) [1; 2; 3]" "[2; 4; 6]";
+  eval_ok "filter (\\x -> x > 1) [1; 2; 3]" "[2; 3]";
+  eval_ok "foldl (\\acc x -> acc + x) 0 [1; 2; 3]" "6";
+  eval_ok "length [true; false]" "2";
+  (* polymorphic use *)
+  eval_ok "map length [[1]; []]" "[1; 0]";
+  (* library names are shadowable *)
+  eval_ok "let map = 1 in map" "1";
+  type_ok "rev" "[a] -> [a]";
+  type_ok "tl" "[a] -> [a]";
+  eval_ok "rev [1; 2; 3]" "[3; 2; 1]";
+  eval_ok "fst (snd (1, (2, 3)))" "2";
+  eval_ok "let hd = 5 in hd" "5"
+;;
+
+let programs () =
+  let prog1 =
+    {|
+      type option a = None | Some a in
+      type tree a = Leaf | Node (tree a) a (tree a) in
+
+      let rec insert x t = match t with
+        | Leaf -> Node Leaf x Leaf
+        | Node l y r ->
+            if x < y then Node (insert x l) y r
+            else Node l y (insert x r)
+      in
+      let to_list t =
+        let rec go t acc = match t with
+          | Leaf -> acc
+          | Node l x r -> go l (x :: go r acc)
+        in go t []
+      in
+      let rec find p xs = match xs with
+        | [] -> None
+        | x :: rest -> if p x then Some x else find p rest
+      in
+      let sort xs = to_list (foldl (\t x -> insert x t) Leaf xs) in
+      let sorted = sort [5; 2; 8; 1; 9] in
+      match find (\x -> x > 4) sorted with
+      | None -> (0, sorted)
+      | Some x -> (x, sorted)
+    |}
+  in
+  let prog2 =
+    {|
+      let xs = [3; 1; 4; 1; 5; 9; 2; 6] in
+      let evens = filter (\x -> x mod 2 = 0) xs in
+      let sum = foldl (\acc x -> acc + x) 0 (map (\x -> x * x) evens) in
+      let max = foldl (\m x -> if x > m then x else m) (hd xs) (tl xs) in
+      let first_even = if is_empty evens then 0 else hd evens in
+      let squares = map (\x -> (x, x * x)) (rev evens) in
+      (map fst squares, [sum; max; first_even; length xs])
+    |}
+  in
+  eval_ok prog1 "(5, [1; 2; 5; 8; 9])";
+  type_ok prog1 "int \u{00D7} [int]";
+  eval_ok prog2 "([6; 2; 4], [56; 9; 4; 8])";
+  type_ok prog2 "[int] \u{00D7} [int]"
+;;
+
 let () =
-  preludes_in_sync ();
+  builtins_consistent ();
   arithmetic ();
   booleans ();
   short_circuit ();
@@ -410,6 +494,8 @@ let () =
   recursive ();
   pattern_matching ();
   type_constructors ();
+  library ();
+  programs ();
   Printf.printf "%d/%d passed\n" (!total - !failures) !total;
   if !failures > 0 then exit 1
 ;;

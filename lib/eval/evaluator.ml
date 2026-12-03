@@ -162,7 +162,4 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
     try_cases cases
 ;;
 
-let eval_program (prog : Tast.program) : SO.value =
-  let res = eval (Prelude.stdlib ()) prog in
-  res
-;;
+let eval_program ~env (prog : Tast.program) : SO.value = eval env prog

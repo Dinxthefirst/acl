@@ -415,9 +415,13 @@ let process_decls env (decls : Ast.type_decl list) =
     decls
 ;;
 
-let infer_program ({ decls; body } : Ast.program) : Tast.program =
-  c := 0;
-  let env = process_decls (Prelude.stdlib ()) decls in
-  let s, _, texpr = infer_type env body in
+let infer_with_env env (prog : Ast.program) : Tast.program =
+  let env = process_decls env prog.decls in
+  let s, _, texpr = infer_type env prog.body in
   Sub.apply_expr s texpr
+;;
+
+let infer_program ~env (prog : Ast.program) : Tast.program =
+  c := 0;
+  infer_with_env env prog
 ;;
