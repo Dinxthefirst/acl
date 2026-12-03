@@ -71,6 +71,23 @@ let guard src f =
   | e -> report src ("unexpected exception: " ^ Printexc.to_string e)
 ;;
 
+let preludes_in_sync () =
+  incr total;
+  let names l = List.map fst l |> List.sort_uniq String.compare in
+  let typed = names Semant.Prelude.builtins in
+  let impl = names Eval.Prelude.builtins in
+  let missing a b = List.filter (fun n -> not (List.mem n b)) a in
+  match missing typed impl, missing impl typed with
+  | [], [] -> ()
+  | no_impl, no_type ->
+    report
+      "prelude"
+      (Printf.sprintf
+         "typed but not implemented: [%s]; implemented but not typed: [%s]"
+         (String.concat ", " no_impl)
+         (String.concat ", " no_type))
+;;
+
 (* program evaluates to a value printing as [expected] *)
 let eval_ok src expected =
   guard src (fun () ->
@@ -268,6 +285,7 @@ let lexing () =
 ;;
 
 let () =
+  preludes_in_sync ();
   arithmetic ();
   booleans ();
   short_circuit ();
