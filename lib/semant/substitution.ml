@@ -33,7 +33,7 @@ let apply_sigma (sub : subst) (Tast.Forall { vars; tp }) : Tast.typeScheme =
 let rec apply_expr sub (e : Tast.expr) : Tast.expr =
   let kind : Tast.expr_kind =
     match e.kind with
-    | (Var _ | Int _ | Bool _ | Nil) as k -> k
+    | (Var _ | Int _ | Bool _ | Nil | Con _) as k -> k
     | Abs { x; e } -> Abs { x; e = apply_expr sub e }
     | App { e1; e2 } ->
       App { e1 = apply_expr sub e1; e2 = apply_expr sub e2 }

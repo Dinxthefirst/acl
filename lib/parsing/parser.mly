@@ -5,6 +5,7 @@
   let mk loc kind = { kind; loc = Pos.make_pos loc }
   let abs loc xs e = List.fold_right (fun x e -> mk loc (Abs {x; e})) xs e
   let mkp loc pkind = { pkind; ploc = Pos.make_pos loc }
+  let mkt loc tkind = { tkind; tloc = Pos.make_pos loc}
 %}
 
 
@@ -29,7 +30,7 @@
 %token LET IN
 %token REC
 
-%token MATCH WITH BAR UNDERSCORE // TYPE
+%token MATCH WITH BAR UNDERSCORE TYPE
 
 %token IF THEN ELSE
 
@@ -82,6 +83,7 @@ atomic:
 | i = INT_LIT {mk $loc (Int {int = i})}
 | b = BOOL_LIT {mk $loc (Bool {bool = b})}
 | id = IDENT {mk $loc (Var id)}
+| c = UIDENT {mk $loc (Con c)}
 | "(" e1 = expr "," e2 = expr ")" {mk $loc (Pair {fst = e1; snd = e2})}
 | "[" es = separated_list(";", expr) "]"
     {List.fold_right (fun l r -> mk $loc (BinOp {l; op = Cons; r})) es (mk $loc Nil)}
@@ -130,5 +132,30 @@ pat_atom:
 | "(" p1 = pattern "," p2 = pattern ")" {mkp $loc (PPair {fst = p1; snd = p2})}
 | "(" p = pattern ")" {p}
 
+ty_app:
+| name = IDENT args = nonempty_list(ty_atom) {mkt $loc (TEName {name; args})}
+| ty_atom {$1}
+
+ty_prod:
+| t1 = ty_app MUL t2 = ty_app {mkt $loc (TEPair (t1, t2))}
+| ty_app {$1}
+
+ty:
+| t1 = ty_prod "->" t2 = ty {mkt $loc (TEArrow (t1, t2))}
+| ty_prod {$1}
+
+ty_atom:
+| name = IDENT {mkt $loc (TEName {name; args = []})}
+| "[" t = ty "]" {mkt $loc (TEList t)}
+| "(" t = ty ")" {t}
+
+ctor_decl:
+| cname = UIDENT cargs = list(ty_atom) {{cname; cargs; cloc = Pos.make_pos $loc}}
+
+type_decl:
+| TYPE tname = IDENT params = list(IDENT) EQ option(BAR)
+  ctors = separated_nonempty_list(BAR, ctor_decl) IN
+    {{tname; params; ctors; dloc = Pos.make_pos $loc}}
+
 prog:
-| e = expr EOF {e}
+| decls = list(type_decl) body = expr EOF {{decls; body}}

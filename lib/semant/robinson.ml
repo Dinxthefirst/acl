@@ -37,7 +37,13 @@ let rec unify (tau1 : Tast.tau) (tau2 : Tast.tau) : Sub.subst =
     let s1 = unify p1.fst p2.fst in
     let s2 = unify (Sub.apply s1 p1.snd) (Sub.apply s1 p2.snd) in
     s2 @@@ s1
-  | TCon _, TCon _ -> failwith "not implemented"
+  | TCon c1, TCon c2
+    when c1.name = c2.name && List.length c1.args = List.length c2.args ->
+    List.fold_left2
+      (fun s a b -> unify (Sub.apply s a) (Sub.apply s b) @@@ s)
+      (Sub.id ())
+      c1.args
+      c2.args
   | _ -> raise (Unify_error (tau1, tau2))
 
 and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
@@ -47,8 +53,7 @@ and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
   | TFunc { intp; outtp } -> occurs intp alpha || occurs outtp alpha
   | TList { tp } -> occurs tp alpha
   | TPair { fst; snd } -> occurs fst alpha || occurs snd alpha
-  | TCon { args; _ } ->
-    List.map (fun tp -> occurs tp alpha) args |> List.mem true
+  | TCon { args; _ } -> List.exists (fun t -> occurs t alpha) args
 ;;
 
 let unify_at loc t1 t2 =
@@ -90,7 +95,7 @@ let free_tyVar_of_tau (tau : Tast.tau) : TyVarSet.t =
       TyVarSet.union (aux acc intp) (aux acc outtp)
     | Tast.TList { tp } -> aux acc tp
     | Tast.TPair { fst; snd } -> TyVarSet.union (aux acc fst) (aux acc snd)
-    | Tast.TCon { args = _; _ } -> failwith "not implemented"
+    | Tast.TCon { args; _ } -> List.fold_left aux acc args
   in
   aux TyVarSet.empty tau
 ;;
@@ -134,7 +139,22 @@ let unop_scheme : Tast.unop -> Tast.typeScheme = function
   | Not -> mono (bool @-> bool)
 ;;
 
-let rec infer_pat (p : Ast.pattern)
+module SMap = Map.Make (String)
+
+let err loc msg = raise (Type_error (loc, msg))
+
+let check_unique loc what names =
+  if List.length (List.sort_uniq compare names) <> List.length names
+  then err loc ("duplicate " ^ what)
+;;
+
+(* number of constructor args = arrows along the result spine *)
+let rec arity = function
+  | Tast.TFunc { outtp; _ } -> 1 + arity outtp
+  | _ -> 0
+;;
+
+let rec infer_pat env (p : Ast.pattern)
   : Sub.subst * Tast.tau * (Ast.ident * Tast.tau) list
   =
   match p.pkind with
@@ -146,22 +166,73 @@ let rec infer_pat (p : Ast.pattern)
   | PBool _ -> Sub.id (), bool, []
   | PNil -> Sub.id (), list (fresh_tyVar ()), []
   | PPair { fst; snd } ->
-    let s1, t1, b1 = infer_pat fst in
-    let s2, t2, b2 = infer_pat snd in
+    let s1, t1, b1 = infer_pat env fst in
+    let s2, t2, b2 = infer_pat env snd in
     let s = s2 @@@ s1 in
     s, pair (Sub.apply s t1) (Sub.apply s t2), b1 @ b2
   | PCons { hd; tl } ->
-    let s1, t1, b1 = infer_pat hd in
-    let s2, t2, b2 = infer_pat tl in
+    let s1, t1, b1 = infer_pat env hd in
+    let s2, t2, b2 = infer_pat env tl in
     let s = s2 @@@ s1 in
     let s =
       unify_at tl.ploc (Sub.apply s t2) (list (Sub.apply s t1)) @@@ s
     in
     s, Sub.apply s t2, b1 @ b2
-  | PCon _ -> raise (Type_error (p.ploc, "constructors not supported yet"))
+  | PCon { con; args } ->
+    let scheme =
+      match TE.lookup_opt con env with
+      | Some s -> s
+      | None -> err p.ploc ("unknown constructor " ^ con)
+    in
+    let (Tast.Forall { tp = scheme_tp; _ }) = scheme in
+    let n = arity scheme_tp in
+    if n <> List.length args
+    then
+      err
+        p.ploc
+        (Printf.sprintf
+           "constructor %s expects %d argument(s), got %d"
+           con
+           n
+           (List.length args));
+    let rec go s fn binds = function
+      | [] -> s, Sub.apply s fn, binds
+      | (a : Ast.pattern) :: rest ->
+        let sa, ta, ba = infer_pat env a in
+        let s = sa @@@ s in
+        (match Sub.apply s fn with
+         | Tast.TFunc { intp; outtp } ->
+           let s = unify_at a.ploc intp (Sub.apply s ta) @@@ s in
+           go s outtp (binds @ ba) rest
+         | _ -> assert false)
+    in
+    go (Sub.id ()) (instantiate scheme) [] args
 ;;
 
-(* stage 3 *)
+let rec elab (types : int SMap.t) (params : string list) (t : Ast.ty_expr)
+  : Tast.tau
+  =
+  let go = elab types params in
+  match t.tkind with
+  | TEName { name; args = [] } when List.mem name params -> Tast.TyVar name
+  | TEName { name = "int"; args = [] } -> int
+  | TEName { name = "bool"; args = [] } -> bool
+  | TEName { name; args } ->
+    (match SMap.find_opt name types with
+     | None -> err t.tloc ("unknown type or type variable '" ^ name ^ "'")
+     | Some n when n <> List.length args ->
+       err
+         t.tloc
+         (Printf.sprintf
+            "type %s expects %d argument(s), got %d"
+            name
+            n
+            (List.length args))
+     | Some _ -> Tast.TCon { name; args = List.map go args })
+  | TEArrow (a, b) -> go a @-> go b
+  | TEPair (a, b) -> pair (go a) (go b)
+  | TEList a -> list (go a)
+;;
 
 let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
   let node tp kind = tp, Tast.{ kind; tp; loc = expr.loc } in
@@ -180,6 +251,14 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
     in
     let tp, e = node (instantiate scheme) (Var id) in
     Sub.id (), tp, e
+  | Con name ->
+    (match TE.lookup_opt name env with
+     | None -> err expr.loc ("unknown constructor " ^ name)
+     | Some (Tast.Forall { tp = scheme_tp; _ } as scheme) ->
+       let tp, e =
+         node (instantiate scheme) (Con { name; arity = arity scheme_tp })
+       in
+       Sub.id (), tp, e)
   | Nil ->
     let tp, e = node (list (fresh_tyVar ())) Nil in
     Sub.id (), tp, e
@@ -269,7 +348,7 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
     let s, cases =
       List.fold_left
         (fun (s, acc) ({ pat; body } : Ast.case) ->
-           let sp, tp, binds = infer_pat pat in
+           let sp, tp, binds = infer_pat env pat in
            check_linear pat binds;
            let s = sp @@@ s in
            let s =
@@ -294,9 +373,51 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
     s, tp, e
 ;;
 
-let infer_program (expr : Ast.program) : Tast.program =
+let process_decls env (decls : Ast.type_decl list) =
+  (* pass 1: register all type names first, so types can be (mutually)
+     recursive *)
+  let types =
+    List.fold_left
+      (fun types (d : Ast.type_decl) ->
+         if
+           List.mem d.tname [ "int"; "bool"; "list" ]
+           || SMap.mem d.tname types
+         then err d.dloc ("type " ^ d.tname ^ " is already defined");
+         check_unique d.dloc "type parameter" d.params;
+         SMap.add d.tname (List.length d.params) types)
+      SMap.empty
+      decls
+  in
+  (* pass 2: each constructor becomes ∀params. arg1 -> ... -> argn -> T
+     params *)
+  List.fold_left
+    (fun env (d : Ast.type_decl) ->
+       let result =
+         Tast.TCon
+           { name = d.tname
+           ; args = List.map (fun p -> Tast.TyVar p) d.params
+           }
+       in
+       List.fold_left
+         (fun env (c : Ast.ctor_decl) ->
+            if Option.is_some (TE.lookup_opt c.cname env)
+            then err c.cloc ("constructor " ^ c.cname ^ " is already defined");
+            let tp =
+              List.fold_right
+                (fun a acc -> elab types d.params a @-> acc)
+                c.cargs
+                result
+            in
+            TE.insert c.cname (Tast.Forall { vars = d.params; tp }) env)
+         env
+         d.ctors)
+    env
+    decls
+;;
+
+let infer_program ({ decls; body } : Ast.program) : Tast.program =
   c := 0;
-  let env = Prelude.stdlib () in
-  let s, _, texpr = infer_type env expr in
+  let env = process_decls (Prelude.stdlib ()) decls in
+  let s, _, texpr = infer_type env body in
   Sub.apply_expr s texpr
 ;;

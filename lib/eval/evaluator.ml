@@ -19,7 +19,16 @@ let rec equal (v1 : SO.value) (v2 : SO.value) : bool option =
     (match equal p1.fst p2.fst with
      | Some true -> equal p1.snd p2.snd
      | other -> other)
+  | Con c1, Con c2 ->
+    if c1.name <> c2.name then Some false else all_equal c1.args c2.args
   | _ -> None
+
+and all_equal a b =
+  List.fold_left2
+    (fun acc x y -> if acc = Some true then equal x y else acc)
+    (Some true)
+    a
+    b
 ;;
 
 let eval_binop (op : Tast.binop) (v1 : SO.value) (v2 : SO.value) : SO.value =
@@ -69,7 +78,21 @@ let rec match_pat (p : Asts.Ast.pattern) (v : SO.value)
   | PNil, List { vs = [] } -> Some []
   | PCons { hd; tl }, List { vs = v :: vs } -> both hd v tl (List { vs })
   | PPair { fst; snd }, Pair { fst = a; snd = b } -> both fst a snd b
+  | PCon { con; args }, Con { name; args = vs } when con = name ->
+    List.fold_left2
+      (fun acc p v ->
+         Option.bind acc (fun b ->
+           Option.map (fun b' -> b @ b') (match_pat p v)))
+      (Some [])
+      args
+      vs
   | _ -> None
+;;
+
+let rec ctor name arity args =
+  if List.length args = arity
+  then SO.Con { name; args = List.rev args }
+  else SO.Prim { name; f = (fun v -> ctor name arity (v :: args)) }
 ;;
 
 let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
@@ -78,6 +101,7 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.value =
     (match E.lookup_opt id env with
      | Some v -> v
      | None -> SO.fail ("Unbound variable " ^ id))
+  | Con { name; arity } -> ctor name arity []
   | Int { int } -> Int int
   | Bool { bool } -> Bool bool
   | Nil -> List { vs = [] }

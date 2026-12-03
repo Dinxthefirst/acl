@@ -57,6 +57,10 @@ let rec value_derivation_node (v : SO.value) =
     PBox.tree
       (make_value "Pair")
       [ value_derivation_node fst; value_derivation_node snd ]
+  | Con { name; args } ->
+    PBox.tree
+      (make_value "Con")
+      ([ ident_info name ] @ List.map value_derivation_node args)
 
 and binding s (v : SO.value) =
   PBox.hlist

@@ -44,9 +44,16 @@ let show_type (t : Tast.tau) : string =
       let r = component snd in
       l ^ " \u{00D7} " ^ r
     | Tast.TCon { name; args } ->
-      "type " ^ name ^ String.concat " | " (List.map go args)
+      let args =
+        List.rev (List.fold_left (fun acc t -> arg t :: acc) [] args)
+      in
+      String.concat " " (name :: args)
   and component t =
     match t with Tast.TFunc _ | Tast.TPair _ -> paren t | _ -> go t
+  and arg t =
+    match t with
+    | Tast.TCon { args = _ :: _; _ } | Tast.TFunc _ | Tast.TPair _ -> paren t
+    | _ -> go t
   and paren t =
     let s = go t in
     "(" ^ s ^ ")"
@@ -61,6 +68,8 @@ let rec show_value (v : SO.value) : string =
   | List { vs } -> "[" ^ String.concat "; " (List.map show_value vs) ^ "]"
   | Closure _ | Prim _ -> "<fun>"
   | Pair { fst; snd } -> "(" ^ show_value fst ^ ", " ^ show_value snd ^ ")"
+  | Con { name; args } ->
+    name ^ " " ^ String.concat " " (List.map show_value args)
 ;;
 
 (* ---------- harness ---------- *)
@@ -105,7 +114,7 @@ let eval_ok src expected =
       if got <> expected
       then report src (Printf.sprintf "expected %s, got %s" expected got)
     | exception SO.Runtime_error msg ->
-      report src ("expected value, got Wrong: " ^ msg))
+      report src ("expected value, got Runtime Error: " ^ msg))
 ;;
 
 (* program type checks but fails at runtime *)
@@ -113,7 +122,7 @@ let eval_wrong src =
   guard src (fun () ->
     match run src with
     | exception SO.Runtime_error _ -> ()
-    | v -> report src ("expected Wrong, got " ^ show_value v))
+    | v -> report src ("expected Runtime Error, got " ^ show_value v))
 ;;
 
 (* program has type [expected] (up to renaming of type variables) *)
@@ -359,6 +368,29 @@ let pattern_matching () =
   eval_wrong "match [] with x :: _ -> x"
 ;;
 
+let type_constructors () =
+  eval_ok
+    "type option a = None | Some a in match Some 1 with None -> 0 | Some x \
+     -> x"
+    "1";
+  eval_ok
+    "type tree a = Leaf | Node (tree a) a (tree a) in\n\
+    \         let rec size t = match t with Leaf -> 0 | Node l _ r -> size \
+     l + 1 + size r\n\
+    \         in size (Node (Node Leaf 1 Leaf) 2 Leaf)"
+    "2";
+  type_ok "type option a = None | Some a in Some" "a -> option a";
+  type_ok
+    "type option a = None | Some a in \\o -> match o with None -> 0 | Some \
+     x -> x"
+    "option int -> int";
+  eval_ok "type c = R | G in R = R" "true";
+  type_err "type option a = None | Some a in match Some 1 with Some -> 0";
+  type_err "type t = A in type t = B in A";
+  type_err "type t = A b in A";
+  type_err "Foo"
+;;
+
 let () =
   preludes_in_sync ();
   arithmetic ();
@@ -377,6 +409,7 @@ let () =
   if_then_else ();
   recursive ();
   pattern_matching ();
+  type_constructors ();
   Printf.printf "%d/%d passed\n" (!total - !failures) !total;
   if !failures > 0 then exit 1
 ;;

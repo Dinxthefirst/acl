@@ -55,6 +55,7 @@ and expr_kind =
   | Var of ident
   | Int of { int : int64 }
   | Bool of { bool : bool }
+  | Con of ident
   | Nil
   | Abs of
       { x : ident
@@ -102,4 +103,34 @@ and case =
   ; body : expr
   }
 
-type program = expr
+type ty_expr =
+  { tkind : ty_kind
+  ; tloc : Pos.position
+  }
+
+and ty_kind =
+  | TEName of
+      { name : ident
+      ; args : ty_expr list
+      }
+  | TEArrow of ty_expr * ty_expr
+  | TEPair of ty_expr * ty_expr
+  | TEList of ty_expr
+
+type ctor_decl =
+  { cname : ident
+  ; cargs : ty_expr list
+  ; cloc : Pos.position
+  }
+
+type type_decl =
+  { tname : ident
+  ; params : ident list
+  ; ctors : ctor_decl list
+  ; dloc : Pos.position
+  }
+
+type program =
+  { decls : type_decl list
+  ; body : expr
+  }

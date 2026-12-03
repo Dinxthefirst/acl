@@ -56,8 +56,12 @@ let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
       [ make_expr "BoolLit: "; PBox.line (string_of_bool bool) ]
   | Var id ->
     PBox.tree
-      (make_expr "Lval")
-      [ lval_derivation_node id; type_derivation_node tp ]
+      (make_expr "Var")
+      [ var_derivation_node id; type_derivation_node tp ]
+  | Con { name; _ } ->
+    PBox.tree
+      (make_expr "Con")
+      [ var_derivation_node name; type_derivation_node tp ]
   | Nil -> PBox.tree (make_expr "Nil") [ type_derivation_node tp ]
   | Abs { x; e } ->
     PBox.tree
@@ -115,7 +119,7 @@ let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
       ]
   | Match _ -> PBox.tree (make_expr "Match") []
 
-and lval_derivation_node ident =
+and var_derivation_node ident =
   PBox.hlist ~bars:false [ make_expr "Var: "; ident_info ident ]
 
 and type_derivation_node tp =

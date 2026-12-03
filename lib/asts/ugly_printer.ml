@@ -72,6 +72,8 @@ let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
   | Var id -> "Var { id = " ^ id ^ " ; tp = " ^ string_of_tau tp ^ " }"
   | Int { int } -> "Int { int = " ^ Int64.to_string int ^ " }"
   | Bool { bool } -> "Bool { bool = " ^ string_of_bool bool ^ " }"
+  | Con { name; arity } ->
+    "Con { name = ^" ^ name ^ "; arity = " ^ string_of_int arity ^ " }"
   | Nil -> "Nil {tp = " ^ string_of_tau tp ^ " }"
   | Abs { x; e } ->
     "Abs { x = "

@@ -46,7 +46,7 @@ rule token = parse
 | "then" {THEN}
 | "else" {ELSE}
 | "rec" {REC}
-(* | "type"  {TYPE} *)
+| "type"  {TYPE}
 | "match" {MATCH}
 | "with"  {WITH}
 | "|"     {BAR}

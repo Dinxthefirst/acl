@@ -22,6 +22,10 @@ type value =
       { fst : value
       ; snd : value
       }
+  | Con of
+      { name : string
+      ; args : value list
+      }
   | Prim of
       { name : string
       ; f : value -> value
@@ -35,4 +39,6 @@ let rec string_of_value = function
     "[" ^ String.concat "; " (List.map string_of_value vs) ^ "]"
   | Pair { fst; snd } ->
     "(" ^ string_of_value fst ^ "," ^ string_of_value snd ^ ")"
+  | Con { name; args } ->
+    name ^ " " ^ String.concat " " (List.map string_of_value args)
 ;;

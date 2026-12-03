@@ -44,6 +44,10 @@ and expr_kind =
   | Var of ident
   | Int of { int : int64 }
   | Bool of { bool : bool }
+  | Con of
+      { name : ident
+      ; arity : int
+      }
   | Nil
   | Abs of
       { x : ident
