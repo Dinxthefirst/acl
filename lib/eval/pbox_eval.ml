@@ -76,29 +76,13 @@ let value_to_tree (v : SO.value) : string =
          [ value_derivation_node v ])
 ;;
 
-let result_to_tree (res : SO.result) : string =
-  match res with
-  | Value v ->
-    PrintBox_text.to_string
-      (PBox.tree
-         (PBox.line_with_style prog_header_style "Result")
-         [ value_derivation_node v ])
-  | Wrong e ->
-    PrintBox_text.to_string
-      (PBox.hlist ~bars:false [ make_wrong ("Wrong: \"" ^ e ^ "\"") ])
-;;
-
-let result_to_tree_testing (v : (SO.result, 'a) result) : string option =
+let result_to_tree_testing (v : (SO.value, 'a) result) : string option =
   match v with
   | Ok v ->
     (match v with
-     | SO.Value (Int c) -> Some (Int64.to_string c)
-     | SO.Value (Bool b) -> Some (string_of_bool b)
-     | Wrong e ->
-       Some
-         (PrintBox_text.to_string
-            (PBox.hlist ~bars:false [ make_wrong ("Wrong: \"" ^ e ^ "\"") ]))
-     | SO.Value v ->
+     | Int c -> Some (Int64.to_string c)
+     | Bool b -> Some (string_of_bool b)
+     | v ->
        Some
          (PrintBox_text.to_string
             (PBox.tree

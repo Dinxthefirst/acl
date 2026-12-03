@@ -2,24 +2,23 @@ module Tast = Tast
 
 let string_of_tyvar (tyvar : Tast.tyVar) = tyvar
 
-let rec string_of_type (tp : Tast.tau) : string =
-  match tp with
-  | TyCon tyCon -> (match tyCon with Int -> "int" | Bool -> "bool")
-  | TyVar tyVar -> string_of_tyvar tyVar
+let rec string_of_type (t : Tast.tau) : string =
+  match t with
+  | TyCon Int -> "int"
+  | TyCon Bool -> "bool"
+  | TyVar v -> v
+  | TList { tp } -> "[" ^ string_of_type tp ^ "]"
   | TFunc { intp; outtp } ->
-    (match intp with
-     | TFunc _ -> "(" ^ string_of_type intp ^ ")"
-     | _ -> string_of_type intp)
-    ^ " -> "
-    ^ string_of_type outtp
-  | TList { tp } ->
-    (match tp with
-     | TList _ | TFunc _ -> "(" ^ string_of_type tp ^ ")"
-     | _ -> string_of_type tp)
-    ^ " list"
-  | TPair { fst; snd } ->
-    "(" ^ string_of_type fst ^ "," ^ string_of_type snd ^ ")"
-;;
+    let l =
+      match intp with TFunc _ -> paren intp | _ -> string_of_type intp
+    in
+    l ^ " -> " ^ string_of_type outtp
+  | TPair { fst; snd } -> component fst ^ " \u{00D7} " ^ component snd
+
+and component t =
+  match t with TFunc _ | TPair _ -> paren t | _ -> string_of_type t
+
+and paren t = "(" ^ string_of_type t ^ ")"
 
 let string_of_scheme : Tast.typeScheme -> string = function
   | Forall { vars; tp } ->

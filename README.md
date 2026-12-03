@@ -97,10 +97,10 @@ lambda is rejected by the type checker:
 fst (1, 2) + snd (3, 4)            (* 5 *)
 ```
 
-| Function | Type          | Description      |
-| -------- | ------------- | ---------------- |
-| `fst`    | `(a, b) -> a` | First component  |
-| `snd`    | `(a, b) -> b` | Second component |
+| Function | Type         | Description      |
+| -------- | ------------ | ---------------- |
+| `fst`    | `a × b -> a` | First component  |
+| `snd`    | `a × b -> b` | Second component |
 
 Larger tuples can be built by nesting pairs: `(1, (true, [2]))`.
 

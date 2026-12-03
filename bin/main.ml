@@ -2,11 +2,11 @@ module Lexer = Parsing.Lexer
 module Parser = Parsing.Parser
 module Semant = Semant.Robinson
 module SO = Eval.Semobj
-module Evaluator = Eval.Evaluator
 module Tast = Asts.Tast
 module Pbox_eval = Eval.Pbox_eval
 module Pbox_ast = Asts.Pbox_ast
 module Ugly = Asts.Ugly_printer
+module Eval = Eval.Evaluator
 
 let init_lexer filename =
   let input = open_in filename in
@@ -53,8 +53,15 @@ let semant prog =
     error_exit 30 pos.start_pos ("type error: " ^ msg)
 ;;
 
-let tree_of_SO prog = Pbox_eval.result_to_tree prog
-let eval (prog : Tast.program) : SO.result = prog |> Evaluator.eval_program
+let tree_of_SO prog = Pbox_eval.value_to_tree prog
+
+let eval (prog : Tast.program) : SO.value =
+  try Eval.eval_program prog with
+  | SO.Runtime_error msg ->
+    Printf.eprintf "runtime error: %s\n%!" msg;
+    exit 40
+;;
+
 let tree_of_prog s = Pbox_ast.program_to_tree s
 let tast_of_prog prog = Ugly.string_of_program prog
 

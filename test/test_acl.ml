@@ -35,18 +35,19 @@ let show_type (t : Tast.tau) : string =
     | Tast.TList { tp } ->
       let s = go tp in
       "[" ^ s ^ "]"
-    | Tast.TFunc { intp = Tast.TFunc _ as i; outtp } ->
-      let l = go i in
-      let r = go outtp in
-      "(" ^ l ^ ") -> " ^ r
     | Tast.TFunc { intp; outtp } ->
-      let l = go intp in
+      let l = match intp with Tast.TFunc _ -> paren intp | _ -> go intp in
       let r = go outtp in
       l ^ " -> " ^ r
     | Tast.TPair { fst; snd } ->
-      let fst = go fst in
-      let snd = go snd in
-      "(" ^ fst ^ "\u{00D7}" ^ snd ^ ")"
+      let l = component fst in
+      let r = component snd in
+      l ^ " \u{00D7} " ^ r
+  and component t =
+    match t with Tast.TFunc _ | Tast.TPair _ -> paren t | _ -> go t
+  and paren t =
+    let s = go t in
+    "(" ^ s ^ ")"
   in
   go t
 ;;
@@ -97,19 +98,20 @@ let preludes_in_sync () =
 let eval_ok src expected =
   guard src (fun () ->
     match run src with
-    | Value v ->
+    | v ->
       let got = show_value v in
       if got <> expected
       then report src (Printf.sprintf "expected %s, got %s" expected got)
-    | Wrong msg -> report src ("expected value, got Wrong: " ^ msg))
+    | exception SO.Runtime_error msg ->
+      report src ("expected value, got Wrong: " ^ msg))
 ;;
 
 (* program type checks but fails at runtime *)
 let eval_wrong src =
   guard src (fun () ->
     match run src with
-    | Wrong _ -> ()
-    | Value v -> report src ("expected Wrong, got " ^ show_value v))
+    | exception SO.Runtime_error _ -> ()
+    | v -> report src ("expected Wrong, got " ^ show_value v))
 ;;
 
 (* program has type [expected] (up to renaming of type variables) *)
@@ -290,11 +292,11 @@ let lexing () =
 ;;
 
 let pair () =
-  type_ok "(1, true)" "(int\u{00D7}bool)";
-  type_ok "(1, (1, false))" "(int\u{00D7}(int\u{00D7}bool))";
-  type_ok "\\x -> (x, x)" "a -> (a\u{00D7}a)";
-  type_ok "fst" "(a\u{00D7}b) -> a";
-  type_ok "snd" "(a\u{00D7}b) -> b";
+  type_ok "(1, true)" "int \u{00D7} bool";
+  type_ok "(1, (1, false))" "int \u{00D7} (int \u{00D7} bool)";
+  type_ok "\\x -> (x, x)" "a -> a \u{00D7} a";
+  type_ok "fst" "a \u{00D7} b -> a";
+  type_ok "snd" "a \u{00D7} b -> b";
   type_err "(\\p -> fst p + 1) (true, 2)";
   type_err "\\x -> (\\p -> fst p + snd p) (x, true)";
   eval_ok "fst (1, 2) + snd (3, 4)" "5";

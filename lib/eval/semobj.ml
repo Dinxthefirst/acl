@@ -3,6 +3,10 @@ module Unparser = Asts.Unparser
 module E = Util.Env
 module StringMap = Map.Make (String)
 
+exception Runtime_error of string
+
+let fail msg = raise (Runtime_error msg)
+
 (* Sematic Objects (Dynamic Semantics) *)
 type value =
   | Int of int64
@@ -19,12 +23,8 @@ type value =
       }
   | Prim of
       { name : string
-      ; f : value -> result
+      ; f : value -> value
       }
-
-and result =
-  | Value of value
-  | Wrong of string
 
 let rec string_of_value = function
   | Int int -> Int64.to_string int
@@ -34,9 +34,4 @@ let rec string_of_value = function
     "[" ^ String.concat "; " (List.map string_of_value vs) ^ "]"
   | Pair { fst; snd } ->
     "(" ^ string_of_value fst ^ "," ^ string_of_value snd ^ ")"
-;;
-
-let string_of_result = function
-  | Value v -> string_of_value v
-  | Wrong s -> "Wrong: " ^ s
 ;;
