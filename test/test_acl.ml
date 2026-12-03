@@ -13,20 +13,6 @@ let run src = Eval.Evaluator.eval_program (typecheck src)
 
 (* ---------- printers (independent of Unparser/Semobj formats) ---------- *)
 
-let type_of (e : Tast.expr) : Tast.tau =
-  match e with
-  | Int _ -> Tast.TyCon Tast.Int
-  | Bool _ -> Tast.TyCon Tast.Bool
-  | Var { tp; _ }
-  | Nil { tp }
-  | Abs { tp; _ }
-  | App { tp; _ }
-  | Let { tp; _ }
-  | BinOp { tp; _ }
-  | UnOp { tp; _ } ->
-    tp
-;;
-
 (* Renames type variables to a, b, c... in order of first occurrence, so
    tests do not depend on fresh-variable numbering. *)
 let show_type (t : Tast.tau) : string =
@@ -107,7 +93,7 @@ let eval_wrong src =
 (* program has type [expected] (up to renaming of type variables) *)
 let type_ok src expected =
   guard src (fun () ->
-    let got = show_type (type_of (typecheck src)) in
+    let got = show_type (typecheck src).tp in
     if got <> expected
     then report src (Printf.sprintf "expected type %s, got %s" expected got))
 ;;
@@ -121,8 +107,7 @@ let type_err src =
   | ast ->
     (match Semant.Robinson.infer_program ast with
      | exception _ -> ()
-     | texpr ->
-       report src ("expected type error, got " ^ show_type (type_of texpr)))
+     | texpr -> report src ("expected type error, got " ^ show_type texpr.tp))
 ;;
 
 (* program is rejected by the lexer or parser *)

@@ -2,7 +2,8 @@
   open Asts.Ast
   module Pos = Asts.Position
 
-  let abs xs e = List.fold_right (fun x e -> Abs {x; e}) xs e
+  let mk loc kind = { kind; loc = Pos.make_pos loc }
+  let abs loc xs e = List.fold_right (fun x e -> mk loc (Abs {x; e})) xs e
 %}
 
 
@@ -67,23 +68,23 @@
 
 atomic:
 | "(" e = expr ")" {e}
-| i = INT_LIT {Int {int = i}}
-| b = BOOL_LIT {Bool {bool = b}}
-| id = IDENT {Var id}
+| i = INT_LIT {mk $loc (Int {int = i})}
+| b = BOOL_LIT {mk $loc (Bool {bool = b})}
+| id = IDENT {mk $loc (Var id)}
 | "[" es = separated_list(";", expr) "]"
-    {List.fold_right (fun l r -> BinOp {l; op = Cons; r}) es Nil}
+    {List.fold_right (fun l r -> mk $loc (BinOp {l; op = Cons; r})) es (mk $loc Nil)}
 
 app:
-| e1 = app e2 = atomic {App {e1; e2}}
+| e1 = app e2 = atomic {mk $loc (App {e1; e2})}
 | atomic {$1}
 
 expr:
-| "\\" xs = nonempty_list(IDENT) "->" e = expr {abs xs e}
+| "\\" xs = nonempty_list(IDENT) "->" e = expr {abs $loc xs e}
 | LET id = IDENT vs = list(IDENT) EQ e1 = expr IN e2 = expr %prec LET
-    {Let {id; e1 = abs vs e1; e2}}
-| l = expr "::" r = expr {BinOp {l; op = Cons; r}}
-| l = expr op = binop r = expr {BinOp {l; op; r}}
-| op = unop expr = expr %prec UNOP {UnOp {op; expr}}
+    {mk $loc (Let {id; e1 = abs $loc vs e1; e2})}
+| l = expr "::" r = expr {mk $loc (BinOp {l; op = Cons; r})}
+| l = expr op = binop r = expr {mk $loc (BinOp {l; op; r})}
+| op = unop expr = expr %prec UNOP {mk $loc (UnOp {op; expr})}
 | app {$1}
 
 prog:

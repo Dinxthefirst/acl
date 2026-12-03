@@ -49,9 +49,8 @@ let parse file =
 
 let semant prog =
   try Semant.infer_program prog with
-  | Semant.Type_error err ->
-    Printf.eprintf "type error: %s\n%!" err;
-    exit 30
+  | Semant.Type_error (pos, msg) ->
+    error_exit 30 pos.start_pos ("type error: " ^ msg)
 ;;
 
 let tree_of_SO prog = Pbox_eval.result_to_tree prog

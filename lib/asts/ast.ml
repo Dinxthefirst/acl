@@ -23,9 +23,15 @@ type unop =
   | Not
 
 type expr =
+  { kind : expr_kind
+  ; loc : Pos.position
+  }
+
+and expr_kind =
   | Var of ident
   | Int of { int : int64 }
   | Bool of { bool : bool }
+  | Nil
   | Abs of
       { x : ident
       ; e : expr
@@ -48,6 +54,5 @@ type expr =
       { op : unop
       ; expr : expr
       }
-  | Nil
 
 type program = expr

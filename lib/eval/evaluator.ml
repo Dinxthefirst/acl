@@ -53,16 +53,16 @@ let eval_unop (op : Tast.unop) (v : SO.value) : SO.result =
 ;;
 
 let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.result =
-  match expr with
-  | Var { id; _ } ->
+  match expr.kind with
+  | Var id ->
     (match E.lookup_opt id env with
      | Some v -> Value v
      | None -> Wrong ("Unbound variable " ^ id))
   | Int { int } -> Value (Int int)
   | Bool { bool } -> Value (Bool bool)
-  | Nil _ -> Value (List { vs = [] })
-  | Abs { x; e; _ } -> Value (Closure { x; e; env })
-  | App { e1; e2; _ } ->
+  | Nil -> Value (List { vs = [] })
+  | Abs { x; e } -> Value (Closure { x; e; env })
+  | App { e1; e2 } ->
     let* f = eval env e1 in
     let* v = eval env e2 in
     (match f with
@@ -72,17 +72,17 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.result =
   | Let { id; e1; e2; _ } ->
     let* v = eval env e1 in
     eval (E.insert id v env) e2
-  | BinOp { l; op = And; r; _ } ->
+  | BinOp { l; op = And; r } ->
     let* v = eval env l in
     (match v with Bool false -> Value (Bool false) | _ -> eval env r)
-  | BinOp { l; op = Or; r; _ } ->
+  | BinOp { l; op = Or; r } ->
     let* v = eval env l in
     (match v with Bool true -> Value (Bool true) | _ -> eval env r)
-  | BinOp { l; op; r; _ } ->
+  | BinOp { l; op; r } ->
     let* v1 = eval env l in
     let* v2 = eval env r in
     eval_binop op v1 v2
-  | UnOp { op; expr; _ } ->
+  | UnOp { op; expr } ->
     let* v = eval env expr in
     eval_unop op v
 ;;

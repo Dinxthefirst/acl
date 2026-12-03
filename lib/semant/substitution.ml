@@ -28,27 +28,25 @@ let apply_sigma (sub : subst) (Tast.Forall { vars; tp }) : Tast.typeScheme =
   Tast.Forall { vars; tp = apply sub' tp }
 ;;
 
-let rec apply_expr (sub : subst) (expr : Tast.expr) : Tast.expr =
-  match expr with
-  | Int _ | Bool _ -> expr
-  | Var { id; tp } -> Var { id; tp = apply sub tp }
-  | Abs { x; e; tp } -> Abs { x; e = apply_expr sub e; tp = apply sub tp }
-  | App { e1; e2; tp } ->
-    App { e1 = apply_expr sub e1; e2 = apply_expr sub e2; tp = apply sub tp }
-  | Let { id; scheme; e1; e2; tp } ->
-    Let
-      { id
-      ; scheme = apply_sigma sub scheme
-      ; e1 = apply_expr sub e1
-      ; e2 = apply_expr sub e2
-      ; tp = apply sub tp
-      }
-  | BinOp { l; op; r; tp } ->
-    BinOp
-      { l = apply_expr sub l; op; r = apply_expr sub r; tp = apply sub tp }
-  | UnOp { op; expr; tp } ->
-    UnOp { op; expr = apply_expr sub expr; tp = apply sub tp }
-  | Nil { tp } -> Nil { tp = apply sub tp }
+let rec apply_expr sub (e : Tast.expr) : Tast.expr =
+  let kind : Tast.expr_kind =
+    match e.kind with
+    | (Var _ | Int _ | Bool _ | Nil) as k -> k
+    | Abs { x; e } -> Abs { x; e = apply_expr sub e }
+    | App { e1; e2 } ->
+      App { e1 = apply_expr sub e1; e2 = apply_expr sub e2 }
+    | Let { id; scheme; e1; e2 } ->
+      Let
+        { id
+        ; scheme = apply_sigma sub scheme
+        ; e1 = apply_expr sub e1
+        ; e2 = apply_expr sub e2
+        }
+    | BinOp { l; op; r } ->
+      BinOp { l = apply_expr sub l; op; r = apply_expr sub r }
+    | UnOp { op; expr } -> UnOp { op; expr = apply_expr sub expr }
+  in
+  { e with kind; tp = apply sub e.tp }
 ;;
 
 let apply_env sub (env : Tast.typeScheme TE.environment) =

@@ -5,7 +5,8 @@ module Sub = Substitution
 module Unparser = Asts.Unparser
 open Asts.Types
 
-exception Type_error of string
+exception Type_error of Asts.Position.position * string
+exception Unify_error of Tast.tau * Tast.tau
 
 let ( @@@ ) s2 s1 = Sub.apply_subst s2 s1
 let c = ref 0
@@ -23,7 +24,7 @@ let rec unify (tau1 : Tast.tau) (tau2 : Tast.tau) : Sub.subst =
   match tau1, tau2 with
   | _ when tau1 = tau2 -> Sub.id ()
   | Tast.TyVar alpha, _ when occurs tau2 alpha ->
-    raise (Type_error "infinite type checking")
+    raise (Unify_error (tau1, tau2))
   | Tast.TyVar alpha, _ -> Sub.add_subst (Sub.id ()) alpha tau2
   | _, Tast.TyVar _ -> unify tau2 tau1
   | ( Tast.TFunc { intp = intp1; outtp = outtp1 }
@@ -32,13 +33,7 @@ let rec unify (tau1 : Tast.tau) (tau2 : Tast.tau) : Sub.subst =
     let s2 = unify (Sub.apply s1 outtp1) (Sub.apply s1 outtp2) in
     s2 @@@ s1
   | TList { tp = tp1 }, TList { tp = tp2 } -> unify tp1 tp2
-  | _ ->
-    raise
-      (Type_error
-         (Printf.sprintf
-            "Error unifying %s with %s"
-            (Unparser.string_of_type tau1)
-            (Unparser.string_of_type tau2)))
+  | _ -> raise (Unify_error (tau1, tau2))
 
 and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
   match tau with
@@ -46,6 +41,18 @@ and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
   | TyVar a -> a = alpha
   | TFunc { intp; outtp } -> occurs intp alpha || occurs outtp alpha
   | TList { tp } -> occurs tp alpha
+;;
+
+let unify_at loc t1 t2 =
+  try unify t1 t2 with
+  | Unify_error (a, b) ->
+    raise
+      (Type_error
+         ( loc
+         , Printf.sprintf
+             "cannot unify %s with %s"
+             (Unparser.string_of_type a)
+             (Unparser.string_of_type b) ))
 ;;
 
 let instantiate (Tast.Forall { vars; tp }) : Tast.tau =
@@ -112,56 +119,71 @@ let unop_scheme : Tast.unop -> Tast.typeScheme = function
 ;;
 
 let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
-  match expr with
-  | Int { int = i } -> Sub.id (), int, Tast.Int { int = i }
-  | Bool { bool = b } -> Sub.id (), bool, Tast.Bool { bool = b }
+  let node tp kind = tp, Tast.{ kind; tp; loc = expr.loc } in
+  match expr.kind with
+  | Int { int = i } ->
+    let tp, e = node int (Int { int = i }) in
+    Sub.id (), tp, e
+  | Bool { bool = b } ->
+    let tp, e = node bool (Bool { bool = b }) in
+    Sub.id (), tp, e
   | Var id ->
-    let tp = TE.lookup id env in
-    let instantiation = instantiate tp in
-    Sub.id (), instantiation, Tast.Var { id; tp = instantiation }
+    let scheme =
+      match TE.lookup_opt id env with
+      | Some s -> s
+      | None -> raise (Type_error (expr.loc, "unbound variable " ^ id))
+    in
+    let tp, e = node (instantiate scheme) (Var id) in
+    Sub.id (), tp, e
   | Abs { x = xid; e } ->
     let t = fresh_tyVar () in
     let env' = TE.insert xid (mono t) env in
     let s1, tau, e = infer_type env' e in
-    let tp = Sub.apply s1 t @-> tau in
-    s1, tp, Tast.Abs { x = xid; e; tp }
+    let tp, e = node (Sub.apply s1 t @-> tau) (Abs { x = xid; e }) in
+    s1, tp, e
   | App { e1; e2 } ->
     let s1, tau1, e1 = infer_type env e1 in
     let s2, tau2, e2 = infer_type (Sub.apply_env s1 env) e2 in
     let alpha = fresh_tyVar () in
     let s3 = s2 @@@ s1 in
-    let s4 = unify (Sub.apply s3 tau1) (tau2 @-> alpha) in
+    let s4 = unify_at expr.loc (Sub.apply s3 tau1) (tau2 @-> alpha) in
     let s5 = s4 @@@ s3 in
-    let tp = Sub.apply s5 alpha in
-    s5, tp, Tast.App { e1; e2; tp }
+    let tp, e = node (Sub.apply s5 alpha) (App { e1; e2 }) in
+    s5, tp, e
   | Let { id; e1; e2 } ->
     let s1, tau1, e1 = infer_type env e1 in
     let env' = Sub.apply_env s1 env in
     let scheme = generalize env' tau1 in
     let env'' = TE.insert id scheme env' in
     let s2, tau2, e2 = infer_type env'' e2 in
-    s2 @@@ s1, tau2, Tast.Let { id; scheme; e1; e2; tp = tau2 }
+    let tp, e = node tau2 (Tast.Let { id; scheme; e1; e2 }) in
+    s2 @@@ s1, tp, e
   | BinOp { l; op; r } ->
     let s1, ltp, l = infer_type env l in
     let s2, rtp, r = infer_type (Sub.apply_env s1 env) r in
     let res = fresh_tyVar () in
     let s3 = s2 @@@ s1 in
     let s4 =
-      unify (instantiate (binop_scheme op)) (Sub.apply s3 ltp @-> rtp @-> res)
+      unify_at
+        expr.loc
+        (instantiate (binop_scheme op))
+        (Sub.apply s3 ltp @-> rtp @-> res)
     in
     let s = s4 @@@ s3 in
-    let tp = Sub.apply s res in
-    s, tp, Tast.BinOp { l; op; r; tp }
+    let tp, e = node (Sub.apply s res) (BinOp { l; op; r }) in
+    s, tp, e
   | UnOp { op; expr } ->
     let s1, etp, expr = infer_type env expr in
     let res = fresh_tyVar () in
-    let s2 = unify (instantiate (unop_scheme op)) (etp @-> res) in
+    let s2 =
+      unify_at expr.loc (instantiate (unop_scheme op)) (etp @-> res)
+    in
     let s = s2 @@@ s1 in
-    let tp = Sub.apply s res in
-    s, tp, Tast.UnOp { op; expr; tp }
+    let tp, e = node (Sub.apply s res) (UnOp { op; expr }) in
+    s, tp, e
   | Nil ->
-    let tp = list (fresh_tyVar ()) in
-    Sub.id (), tp, Tast.Nil { tp }
+    let tp, e = node (list (fresh_tyVar ())) Nil in
+    Sub.id (), tp, e
 ;;
 
 let infer_program (expr : Ast.program) : Tast.program =

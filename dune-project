@@ -7,22 +7,17 @@
 (generate_opam_files true)
 
 (source
- (github username/reponame))
+ (github dinxthefirst/acl))
 
-(authors "Author Name <author@example.com>")
+(authors "Oliver Toft Kronvold <olivertoftk@live.dk>")
 
-(maintainers "Maintainer Name <maintainer@example.com>")
+(maintainers "Oliver Toft Kronvold <olivertoftk@live.dk>")
 
 (license LICENSE)
 
-(documentation https://url/to/documentation)
-
 (package
  (name acl)
- (synopsis "A short synopsis")
- (description "A longer description")
- (depends ocaml)
- (tags
-  ("add topics" "to describe" your project)))
+ (synopsis "A coding language")
+ (depends ocaml))
 
 ; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html

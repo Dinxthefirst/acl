@@ -44,8 +44,8 @@ let unop_to_node : Tast.unop -> PBox.t = function
   | Not -> make_binop "Lnot"
 ;;
 
-let rec expr_derivation_node (e : Tast.program) =
-  match e with
+let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
+  match expr with
   | Int { int } ->
     PBox.hlist
       ~bars:false
@@ -54,22 +54,22 @@ let rec expr_derivation_node (e : Tast.program) =
     PBox.hlist
       ~bars:false
       [ make_expr "BoolLit: "; PBox.line (string_of_bool bool) ]
-  | Var { id; tp } ->
+  | Var id ->
     PBox.tree
       (make_expr "Lval")
       [ lval_derivation_node id; type_derivation_node tp ]
-  | Abs { x; e; tp } ->
+  | Abs { x; e } ->
     PBox.tree
       (make_expr "Abs")
       [ ident_info x; expr_derivation_node e; type_derivation_node tp ]
-  | App { e1; e2; tp } ->
+  | App { e1; e2 } ->
     PBox.tree
       (make_expr "App")
       [ expr_derivation_node e1
       ; expr_derivation_node e2
       ; type_derivation_node tp
       ]
-  | Let { id; e1; e2; tp; _ } ->
+  | Let { id; e1; e2; _ } ->
     PBox.tree
       (make_expr "Let")
       [ ident_info id
@@ -77,7 +77,7 @@ let rec expr_derivation_node (e : Tast.program) =
       ; expr_derivation_node e2
       ; type_derivation_node tp
       ]
-  | BinOp { l; op; r; tp } ->
+  | BinOp { l; op; r } ->
     PBox.tree
       (make_expr "BinOp")
       [ expr_derivation_node l
@@ -85,11 +85,11 @@ let rec expr_derivation_node (e : Tast.program) =
       ; expr_derivation_node r
       ; type_derivation_node tp
       ]
-  | UnOp { op; expr; tp } ->
+  | UnOp { op; expr } ->
     PBox.tree
       (make_expr "UnOp")
       [ unop_to_node op; expr_derivation_node expr; type_derivation_node tp ]
-  | Nil { tp } -> PBox.tree (make_expr "Nil") [ type_derivation_node tp ]
+  | Nil -> PBox.tree (make_expr "Nil") [ type_derivation_node tp ]
 
 and lval_derivation_node ident =
   PBox.hlist ~bars:false [ make_expr "Var: "; ident_info ident ]

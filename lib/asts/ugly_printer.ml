@@ -46,12 +46,12 @@ let string_of_unop : Tast.unop -> string = function
   | Not -> "Not"
 ;;
 
-let rec string_of_expr : Tast.expr -> string = function
-  | Var { id; tp } ->
-    "Var { id = " ^ id ^ " ; tp = " ^ string_of_tau tp ^ " }"
+let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
+  match expr with
+  | Var id -> "Var { id = " ^ id ^ " ; tp = " ^ string_of_tau tp ^ " }"
   | Int { int } -> "Int { int = " ^ Int64.to_string int ^ " }"
   | Bool { bool } -> "Bool { bool = " ^ string_of_bool bool ^ " }"
-  | Abs { x; e; tp } ->
+  | Abs { x; e } ->
     "Abs { x = "
     ^ x
     ^ " ; e = "
@@ -59,7 +59,7 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | App { e1; e2; tp } ->
+  | App { e1; e2 } ->
     "App { e1 = "
     ^ string_of_expr e1
     ^ " ; e2 = "
@@ -67,7 +67,7 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | Let { id; scheme; e1; e2; tp } ->
+  | Let { id; scheme; e1; e2 } ->
     "Let { id = "
     ^ id
     ^ " ; scheme = "
@@ -79,7 +79,7 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | BinOp { l; op; r; tp } ->
+  | BinOp { l; op; r } ->
     "BinOp { l = "
     ^ string_of_expr l
     ^ " ; op = "
@@ -89,7 +89,7 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | UnOp { op; expr; tp } ->
+  | UnOp { op; expr } ->
     "UnOp { op = "
     ^ string_of_unop op
     ^ " ; expr = "
@@ -97,7 +97,7 @@ let rec string_of_expr : Tast.expr -> string = function
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | Nil { tp } -> "Nil {tp = " ^ string_of_tau tp ^ " }"
+  | Nil -> "Nil {tp = " ^ string_of_tau tp ^ " }"
 ;;
 
 let string_of_program : Tast.program -> string = string_of_expr

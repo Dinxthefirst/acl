@@ -46,14 +46,14 @@ let string_of_unop : Tast.unop -> string = function
   | Not -> "not "
 ;;
 
-let rec string_of_expr (texpr : Tast.expr) : string =
+let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
   match texpr with
   | Int { int } -> Int64.to_string int
   | Bool { bool } -> string_of_bool bool
-  | Var { id; _ } -> id
-  | Abs { x = id; e; tp } ->
+  | Var id -> id
+  | Abs { x = id; e } ->
     "\\" ^ id ^ " : " ^ string_of_type tp ^ " -> " ^ string_of_expr e
-  | App { e1; e2; tp } ->
+  | App { e1; e2 } ->
     "("
     ^ string_of_expr e1
     ^ " "
@@ -82,5 +82,5 @@ let rec string_of_expr (texpr : Tast.expr) : string =
     ^ ")"
   | UnOp { op; expr; _ } ->
     "(" ^ string_of_unop op ^ string_of_expr expr ^ ")"
-  | Nil { tp = _ } -> "Nil"
+  | Nil -> "Nil"
 ;;
