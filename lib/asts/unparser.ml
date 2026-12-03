@@ -17,6 +17,8 @@ let rec string_of_type (tp : Tast.tau) : string =
      | TList _ | TFunc _ -> "(" ^ string_of_type tp ^ ")"
      | _ -> string_of_type tp)
     ^ " list"
+  | TPair { fst; snd } ->
+    "(" ^ string_of_type fst ^ "," ^ string_of_type snd ^ ")"
 ;;
 
 let string_of_scheme : Tast.typeScheme -> string = function
@@ -51,6 +53,7 @@ let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
   | Int { int } -> Int64.to_string int
   | Bool { bool } -> string_of_bool bool
   | Var id -> id
+  | Nil -> "Nil"
   | Abs { x = id; e } ->
     "\\" ^ id ^ " : " ^ string_of_type tp ^ " -> " ^ string_of_expr e
   | App { e1; e2 } ->
@@ -61,7 +64,7 @@ let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
     ^ " : "
     ^ string_of_type tp
     ^ ")"
-  | Let { id; scheme; e1; e2; _ } ->
+  | Let { id; scheme; e1; e2 } ->
     "("
     ^ "let "
     ^ id
@@ -72,7 +75,7 @@ let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
     ^ " in "
     ^ string_of_expr e2
     ^ ")"
-  | BinOp { l; op; r; _ } ->
+  | BinOp { l; op; r } ->
     "("
     ^ string_of_expr l
     ^ " "
@@ -80,7 +83,16 @@ let rec string_of_expr ({ kind = texpr; tp; _ } : Tast.expr) : string =
     ^ " "
     ^ string_of_expr r
     ^ ")"
-  | UnOp { op; expr; _ } ->
-    "(" ^ string_of_unop op ^ string_of_expr expr ^ ")"
-  | Nil -> "Nil"
+  | UnOp { op; expr } -> "(" ^ string_of_unop op ^ string_of_expr expr ^ ")"
+  | Pair { fst; snd } ->
+    "((" ^ string_of_expr fst ^ "," ^ string_of_expr snd ^ "))"
+  | If { cond; thn; els } ->
+    "("
+    ^ "if "
+    ^ string_of_expr cond
+    ^ " then "
+    ^ string_of_expr thn
+    ^ " else "
+    ^ string_of_expr els
+    ^ ")"
 ;;

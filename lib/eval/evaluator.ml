@@ -17,6 +17,10 @@ let rec equal (v1 : SO.value) (v2 : SO.value) : bool option =
         (Some true)
         a
         b
+  | Pair p1, Pair p2 ->
+    (match equal p1.fst p2.fst with
+     | Some true -> equal p1.snd p2.snd
+     | other -> other)
   | _ -> None
 ;;
 
@@ -85,6 +89,16 @@ let rec eval (env : SO.value E.environment) (expr : Tast.expr) : SO.result =
   | UnOp { op; expr } ->
     let* v = eval env expr in
     eval_unop op v
+  | Pair { fst; snd } ->
+    let* v1 = eval env fst in
+    let* v2 = eval env snd in
+    Value (Pair { fst = v1; snd = v2 })
+  | If { cond; thn; els } ->
+    let* c = eval env cond in
+    (match c with
+     | Bool true -> eval env thn
+     | Bool false -> eval env els
+     | _ -> Wrong "If condition not bool")
 ;;
 
 let eval_program (prog : Tast.program) : SO.result =

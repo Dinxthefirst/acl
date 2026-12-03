@@ -13,6 +13,18 @@ let list_prim name f =
       } )
 ;;
 
+let pair_prim name f =
+  ( name
+  , SO.Prim
+      { name
+      ; f =
+          (function
+            | SO.Pair { fst; snd } -> SO.Value (f fst snd)
+            | v ->
+              SO.Wrong (name ^ ": expected pair, got " ^ SO.string_of_value v))
+      } )
+;;
+
 let builtins =
   [ list_prim "rev" (fun vs -> SO.Value (SO.List { vs = List.rev vs }))
   ; list_prim "hd" (function
@@ -23,6 +35,8 @@ let builtins =
       | [] -> SO.Wrong "tl: empty list")
   ; list_prim "null" (fun vs ->
       SO.Value (SO.Bool (match vs with [] -> true | _ -> false)))
+  ; pair_prim "fst" (fun x _ -> x)
+  ; pair_prim "snd" (fun _ y -> y)
   ]
 ;;
 

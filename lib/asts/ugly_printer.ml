@@ -13,6 +13,12 @@ let rec string_of_tau : Tast.tau -> string = function
     ^ string_of_tau outtp
     ^ " }"
   | TList { tp } -> "TList { tp = " ^ string_of_tau tp ^ " }"
+  | TPair { fst; snd } ->
+    "TFunc { fst = "
+    ^ string_of_tau fst
+    ^ " ; snd = "
+    ^ string_of_tau snd
+    ^ " }"
 ;;
 
 let string_of_typescheme : Tast.typeScheme -> string = function
@@ -51,6 +57,7 @@ let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
   | Var id -> "Var { id = " ^ id ^ " ; tp = " ^ string_of_tau tp ^ " }"
   | Int { int } -> "Int { int = " ^ Int64.to_string int ^ " }"
   | Bool { bool } -> "Bool { bool = " ^ string_of_bool bool ^ " }"
+  | Nil -> "Nil {tp = " ^ string_of_tau tp ^ " }"
   | Abs { x; e } ->
     "Abs { x = "
     ^ x
@@ -97,7 +104,20 @@ let rec string_of_expr ({ kind = expr; tp; _ } : Tast.expr) : string =
     ^ " ; tp = "
     ^ string_of_tau tp
     ^ " }"
-  | Nil -> "Nil {tp = " ^ string_of_tau tp ^ " }"
+  | Pair { fst; snd } ->
+    "Pair { fst = "
+    ^ string_of_expr fst
+    ^ "; snd = "
+    ^ string_of_expr snd
+    ^ " }"
+  | If { cond; thn; els } ->
+    "If {cond = "
+    ^ string_of_expr cond
+    ^ "; thn = "
+    ^ string_of_expr thn
+    ^ "; els = "
+    ^ string_of_expr els
+    ^ "}"
 ;;
 
 let string_of_program : Tast.program -> string = string_of_expr

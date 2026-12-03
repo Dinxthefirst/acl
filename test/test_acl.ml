@@ -43,6 +43,10 @@ let show_type (t : Tast.tau) : string =
       let l = go intp in
       let r = go outtp in
       l ^ " -> " ^ r
+    | Tast.TPair { fst; snd } ->
+      let fst = go fst in
+      let snd = go snd in
+      "(" ^ fst ^ "\u{00D7}" ^ snd ^ ")"
   in
   go t
 ;;
@@ -53,6 +57,7 @@ let rec show_value (v : SO.value) : string =
   | Bool b -> string_of_bool b
   | List { vs } -> "[" ^ String.concat "; " (List.map show_value vs) ^ "]"
   | Closure _ | Prim _ -> "<fun>"
+  | Pair { fst; snd } -> "(" ^ show_value fst ^ ", " ^ show_value snd ^ ")"
 ;;
 
 (* ---------- harness ---------- *)
@@ -284,6 +289,28 @@ let lexing () =
   eval_ok "1\r\n+\t2" "3"
 ;;
 
+let pair () =
+  type_ok "(1, true)" "(int\u{00D7}bool)";
+  type_ok "(1, (1, false))" "(int\u{00D7}(int\u{00D7}bool))";
+  type_ok "\\x -> (x, x)" "a -> (a\u{00D7}a)";
+  type_ok "fst" "(a\u{00D7}b) -> a";
+  type_ok "snd" "(a\u{00D7}b) -> b";
+  type_err "(\\p -> fst p + 1) (true, 2)";
+  type_err "\\x -> (\\p -> fst p + snd p) (x, true)";
+  eval_ok "fst (1, 2) + snd (3, 4)" "5";
+  eval_ok "(1, true) = (1, true)" "true";
+  eval_ok "(1, [2]) = (1, [3])" "false";
+  eval_ok "(1, 2) <> (2, 1)" "true";
+  eval_wrong "(1, \\x -> x) = (1, \\x -> x)"
+;;
+
+let if_then_else () =
+  type_err "if 1 then 2 else 3";
+  type_err "if true then 1 else false";
+  type_ok "\\c -> if c then 1 else 2" "bool -> int";
+  eval_ok "if null [] then 0 else hd []" "0"
+;;
+
 let () =
   preludes_in_sync ();
   arithmetic ();
@@ -298,6 +325,8 @@ let () =
   type_errors ();
   syntax_errors ();
   lexing ();
+  pair ();
+  if_then_else ();
   Printf.printf "%d/%d passed\n" (!total - !failures) !total;
   if !failures > 0 then exit 1
 ;;

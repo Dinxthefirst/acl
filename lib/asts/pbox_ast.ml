@@ -58,6 +58,7 @@ let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
     PBox.tree
       (make_expr "Lval")
       [ lval_derivation_node id; type_derivation_node tp ]
+  | Nil -> PBox.tree (make_expr "Nil") [ type_derivation_node tp ]
   | Abs { x; e } ->
     PBox.tree
       (make_expr "Abs")
@@ -89,7 +90,21 @@ let rec expr_derivation_node ({ kind = expr; tp; _ } : Tast.program) =
     PBox.tree
       (make_expr "UnOp")
       [ unop_to_node op; expr_derivation_node expr; type_derivation_node tp ]
-  | Nil -> PBox.tree (make_expr "Nil") [ type_derivation_node tp ]
+  | Pair { fst; snd } ->
+    PBox.tree
+      (make_expr "Pair")
+      [ expr_derivation_node fst
+      ; expr_derivation_node snd
+      ; type_derivation_node tp
+      ]
+  | If { cond; thn; els } ->
+    PBox.tree
+      (make_expr "If")
+      [ expr_derivation_node cond
+      ; expr_derivation_node thn
+      ; expr_derivation_node els
+      ; type_derivation_node tp
+      ]
 
 and lval_derivation_node ident =
   PBox.hlist ~bars:false [ make_expr "Var: "; ident_info ident ]

@@ -33,6 +33,10 @@ let rec unify (tau1 : Tast.tau) (tau2 : Tast.tau) : Sub.subst =
     let s2 = unify (Sub.apply s1 outtp1) (Sub.apply s1 outtp2) in
     s2 @@@ s1
   | TList { tp = tp1 }, TList { tp = tp2 } -> unify tp1 tp2
+  | TPair p1, TPair p2 ->
+    let s1 = unify p1.fst p2.fst in
+    let s2 = unify (Sub.apply s1 p1.snd) (Sub.apply s1 p2.snd) in
+    s2 @@@ s1
   | _ -> raise (Unify_error (tau1, tau2))
 
 and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
@@ -41,6 +45,7 @@ and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
   | TyVar a -> a = alpha
   | TFunc { intp; outtp } -> occurs intp alpha || occurs outtp alpha
   | TList { tp } -> occurs tp alpha
+  | TPair { fst; snd } -> occurs fst alpha || occurs snd alpha
 ;;
 
 let unify_at loc t1 t2 =
@@ -81,6 +86,7 @@ let free_tyVar_of_tau (tau : Tast.tau) : TyVarSet.t =
     | Tast.TFunc { intp; outtp } ->
       TyVarSet.union (aux acc intp) (aux acc outtp)
     | Tast.TList { tp } -> aux acc tp
+    | Tast.TPair { fst; snd } -> TyVarSet.union (aux acc fst) (aux acc snd)
   in
   aux TyVarSet.empty tau
 ;;
@@ -135,6 +141,9 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
     in
     let tp, e = node (instantiate scheme) (Var id) in
     Sub.id (), tp, e
+  | Nil ->
+    let tp, e = node (list (fresh_tyVar ())) Nil in
+    Sub.id (), tp, e
   | Abs { x = xid; e } ->
     let t = fresh_tyVar () in
     let env' = TE.insert xid (mono t) env in
@@ -181,9 +190,27 @@ let rec infer_type env (expr : Ast.expr) : Sub.subst * Tast.tau * Tast.expr =
     let s = s2 @@@ s1 in
     let tp, e = node (Sub.apply s res) (UnOp { op; expr }) in
     s, tp, e
-  | Nil ->
-    let tp, e = node (list (fresh_tyVar ())) Nil in
-    Sub.id (), tp, e
+  | Pair { fst; snd } ->
+    let s1, tau1, fst = infer_type env fst in
+    let s2, tau2, snd = infer_type (Sub.apply_env s1 env) snd in
+    let tp, e =
+      node
+        (Tast.TPair { fst = Sub.apply s2 tau1; snd = tau2 })
+        (Tast.Pair { fst; snd })
+    in
+    s2 @@@ s1, tp, e
+  | If { cond; thn; els } ->
+    let s1, tc, cond = infer_type env cond in
+    let s2 = unify_at cond.loc tc (Tast.TyCon Tast.Bool) in
+    let s = s2 @@@ s1 in
+    let s3, tt, thn = infer_type (Sub.apply_env s env) thn in
+    let s = s3 @@@ s in
+    let s4, te, els = infer_type (Sub.apply_env s env) els in
+    let s = s4 @@@ s in
+    let s5 = unify_at els.loc (Sub.apply s4 tt) te in
+    let s = s5 @@@ s in
+    let tp, e = node (Sub.apply s tt) (Tast.If { cond; thn; els }) in
+    s, tp, e
 ;;
 
 let infer_program (expr : Ast.program) : Tast.program =

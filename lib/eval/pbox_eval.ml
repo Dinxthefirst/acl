@@ -49,6 +49,10 @@ let rec value_derivation_node (v : SO.value) =
   | List { vs } ->
     PBox.tree (make_value "List") (List.map value_derivation_node vs)
   | Prim _ -> PBox.tree (make_value "Prim") []
+  | Pair { fst; snd } ->
+    PBox.tree
+      (make_value "Pair")
+      [ value_derivation_node fst; value_derivation_node snd ]
 
 and binding s (v : SO.value) =
   PBox.hlist

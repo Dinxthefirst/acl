@@ -54,5 +54,14 @@ and expr_kind =
       { op : unop
       ; expr : expr
       }
+  | Pair of
+      { fst : expr
+      ; snd : expr
+      }
+  | If of
+      { cond : expr
+      ; thn : expr
+      ; els : expr
+      }
 
 type program = expr

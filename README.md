@@ -10,6 +10,8 @@ type checked before it runs, and types are inferred — no annotations are neede
 - Integers (64-bit) and booleans
 - First-class functions, closures and currying
 - Let-polymorphism (`let id x = x in id id 1`)
+- If-then-else
+- Pairs `(1, true)` with projections `fst` and `snd`
 - Lists with literal syntax `[1; 2; 3]` and cons `::`
 - Built-in list functions `hd`, `tl`, `rev`, `null`
 - Syntactic sugar for multi-argument lambdas and function bindings
@@ -87,6 +89,21 @@ lambda is rejected by the type checker:
 (\id -> id id 1) (\x -> x)         (* type error *)
 ```
 
+### Pairs
+
+```
+(1, true)                          (* type: (int, bool) *)
+\x -> (x, x)                       (* type: a -> (a, a) *)
+fst (1, 2) + snd (3, 4)            (* 5 *)
+```
+
+| Function | Type          | Description      |
+| -------- | ------------- | ---------------- |
+| `fst`    | `(a, b) -> a` | First component  |
+| `snd`    | `(a, b) -> b` | Second component |
+
+Larger tuples can be built by nesting pairs: `(1, (true, [2]))`.
+
 ### Lists
 
 ```
@@ -111,23 +128,21 @@ Built-in functions:
 
 From lowest to highest precedence:
 
-| Operator                   | Associativity | Types                        |
-| -------------------------- | ------------- | ---------------------------- |
-| `let ... in`, `\ ... ->`   | extend right  |                              |
-| `or`                       | left          | `bool -> bool -> bool`       |
-| `and`                      | left          | `bool -> bool -> bool`       |
-| `=` `<>` `<` `<=` `>` `>=` | none          | see below                    |
-| `::`                       | right         | `a -> [a] -> [a]`            |
-| `+` `-`                    | left          | `int -> int -> int`          |
-| `*` `/` `mod`              | left          | `int -> int -> int`          |
-| unary `-`, `not`           | prefix        | `int -> int`, `bool -> bool` |
-| application                | left          |                              |
+| Operator                                | Associativity | Types                        |
+| --------------------------------------- | ------------- | ---------------------------- |
+| `let ... in`, `\ ... ->`, `if ... else` | extend right  |
+| `or`                                    | left          | `bool -> bool -> bool`       |
+| `and`                                   | left          | `bool -> bool -> bool`       |
+| `=` `<>` `<` `<=` `>` `>=`              | none          | see below                    |
+| `::`                                    | right         | `a -> [a] -> [a]`            |
+| `+` `-`                                 | left          | `int -> int -> int`          |
+| `*` `/` `mod`                           | left          | `int -> int -> int`          |
+| unary `-`, `not`                        | prefix        | `int -> int`, `bool -> bool` |
+| application                             | left          |                              |
 
 - `<`, `<=`, `>` and `>=` compare integers.
-- `=` and `<>` compare two values of the same type structurally (integers,
-  booleans and lists). Comparing functions is a runtime error.
-- `and` and `or` short-circuit: `null xs or hd xs = 0` never calls `hd` on an
-  empty list.
+- `=` and `<>` compare two values of the same type structurally (integers, booleans and lists). Comparing functions is a runtime error.
+- `and` and `or` short-circuit: `null xs or hd xs = 0` never calls `hd` on an empty list.
 - Comparisons do not chain: `1 < 2 < 3` is a syntax error.
 - `f -1` parses as subtraction; write `f (-1)` to pass a negative number.
 
@@ -143,10 +158,8 @@ From lowest to highest precedence:
 Errors are reported with file, line and column:
 
 - **Syntax errors** from the lexer or parser.
-- **Type errors**, e.g. `1 + true`, applying a non-function, or infinite types
-  such as `\x -> x x`.
-- **Runtime errors** in well-typed programs: division or `mod` by zero, `hd []`,
-  `tl []`, and comparing functions with `=`.
+- **Type errors**, e.g. `1 + true`, applying a non-function, or infinite types such as `\x -> x x`.
+- **Runtime errors** in well-typed programs: division or `mod` by zero, `hd []`, `tl []`, and comparing functions with `=`.
 
 ## Tools
 
@@ -198,11 +211,10 @@ Then all Dune commands are available.
 
 ## Further work
 
-- If-then-else
 - Recursive bindings (`let rec`), needed to write functions such as `map` and
   `length`
 - Pattern matching on lists
-- Source positions in type errors
+- Records
 - Recursive types (`μa. t`, which unfolds to `t[μa. t / a]`)
 
 ## Based on

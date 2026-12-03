@@ -36,8 +36,12 @@ rule token = parse
 | "and" {AND}
 | '(' {LPAREN}
 | ')' {RPAREN}
+| ',' {COMMA}
 | "let" {LET}
 | "in" {IN}
+| "if" {IF}
+| "then" {THEN}
+| "else" {ELSE}
 (* | "rec" {REC} *)
 | "\\" {LAMBDA}
 | "->" {ARROW}

@@ -7,6 +7,8 @@ let builtins =
   ; "hd", poly (list a @-> a)
   ; "tl", poly (list a @-> list a)
   ; "null", poly (list a @-> bool)
+  ; "fst", poly2 (pair a b @-> a)
+  ; "snd", poly2 (pair a b @-> b)
   ]
 ;;
 

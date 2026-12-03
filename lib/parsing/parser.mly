@@ -18,12 +18,15 @@
 %token EQ NEQ LT LE GT GE
 
 %token SEQ ";"
+%token COMMA ","
 
 %token LPAREN "(" RPAREN ")"
 
 %token LAMBDA "\\" ARROW "->"
 
 %token LET IN
+
+%token IF THEN ELSE
 
 %token CONS "::"
 %token LBRACKET "["
@@ -34,6 +37,7 @@
 %type <expr> app atomic expr 
 
 %nonassoc LET
+%nonassoc ELSE
 %right ARROW
 %left OR
 %left AND
@@ -71,6 +75,7 @@ atomic:
 | i = INT_LIT {mk $loc (Int {int = i})}
 | b = BOOL_LIT {mk $loc (Bool {bool = b})}
 | id = IDENT {mk $loc (Var id)}
+| "(" e1 = expr "," e2 = expr ")" {mk $loc (Pair {fst = e1; snd = e2})}
 | "[" es = separated_list(";", expr) "]"
     {List.fold_right (fun l r -> mk $loc (BinOp {l; op = Cons; r})) es (mk $loc Nil)}
 
@@ -82,6 +87,7 @@ expr:
 | "\\" xs = nonempty_list(IDENT) "->" e = expr {abs $loc xs e}
 | LET id = IDENT vs = list(IDENT) EQ e1 = expr IN e2 = expr %prec LET
     {mk $loc (Let {id; e1 = abs $loc vs e1; e2})}
+| IF c = expr THEN t = expr ELSE e = expr {mk $loc (If {cond = c; thn = t; els = e})}
 | l = expr "::" r = expr {mk $loc (BinOp {l; op = Cons; r})}
 | l = expr op = binop r = expr {mk $loc (BinOp {l; op; r})}
 | op = unop expr = expr %prec UNOP {mk $loc (UnOp {op; expr})}

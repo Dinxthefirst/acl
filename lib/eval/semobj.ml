@@ -13,6 +13,10 @@ type value =
       ; env : value E.environment
       }
   | List of { vs : value list }
+  | Pair of
+      { fst : value
+      ; snd : value
+      }
   | Prim of
       { name : string
       ; f : value -> result
@@ -28,22 +32,8 @@ let rec string_of_value = function
   | Closure _ | Prim _ -> "<fun>"
   | List { vs } ->
     "[" ^ String.concat "; " (List.map string_of_value vs) ^ "]"
-;;
-
-let _debug_string_of_value = function
-  | Int int -> Int64.to_string int
-  | Bool bool -> string_of_bool bool
-  | Closure { x; e; env } ->
-    "Closure { x = "
-    ^ x
-    ^ "; e = "
-    ^ Unparser.string_of_expr e
-    ^ "; "
-    ^ E.string_of_env string_of_value env
-    ^ " }"
-  | List { vs } ->
-    "[" ^ String.concat "; " (List.map string_of_value vs) ^ "]"
-  | Prim _ -> ""
+  | Pair { fst; snd } ->
+    "(" ^ string_of_value fst ^ "," ^ string_of_value snd ^ ")"
 ;;
 
 let string_of_result = function

@@ -16,6 +16,10 @@ type tau =
       ; outtp : tau
       }
   | TList of { tp : tau }
+  | TPair of
+      { fst : tau
+      ; snd : tau
+      }
 
 type typeScheme =
   | Forall of
@@ -59,6 +63,15 @@ and expr_kind =
   | UnOp of
       { op : unop
       ; expr : expr
+      }
+  | Pair of
+      { fst : expr
+      ; snd : expr
+      }
+  | If of
+      { cond : expr
+      ; thn : expr
+      ; els : expr
       }
 
 type program = expr

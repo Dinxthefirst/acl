@@ -21,6 +21,7 @@ let rec apply (sub : subst) (tau : Tast.tau) : Tast.tau =
   | TFunc { intp; outtp } ->
     TFunc { intp = apply sub intp; outtp = apply sub outtp }
   | TList { tp } -> TList { tp = apply sub tp }
+  | TPair { fst; snd } -> TPair { fst = apply sub fst; snd = apply sub snd }
 ;;
 
 let apply_sigma (sub : subst) (Tast.Forall { vars; tp }) : Tast.typeScheme =
@@ -45,6 +46,14 @@ let rec apply_expr sub (e : Tast.expr) : Tast.expr =
     | BinOp { l; op; r } ->
       BinOp { l = apply_expr sub l; op; r = apply_expr sub r }
     | UnOp { op; expr } -> UnOp { op; expr = apply_expr sub expr }
+    | Pair { fst; snd } ->
+      Pair { fst = apply_expr sub fst; snd = apply_expr sub snd }
+    | If { cond; thn; els } ->
+      If
+        { cond = apply_expr sub cond
+        ; thn = apply_expr sub thn
+        ; els = apply_expr sub els
+        }
   in
   { e with kind; tp = apply sub e.tp }
 ;;
