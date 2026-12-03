@@ -333,12 +333,6 @@ To type check a file
 dune exec acl -- sem FILE
 ```
 
-To get the typed AST of a file
-
-```
-dune exec acl -- ast FILE
-```
-
 The `--` separates Dune's arguments from those passed to `acl`.
 
 ## Develop using Nix

@@ -132,16 +132,3 @@ let program_to_tree prog : string =
        (PBox.line_with_style prog_header_style "Program")
        [ expr_derivation_node prog ])
 ;;
-
-let program_to_tree_testing prog : string option =
-  match prog with
-  | Ok p ->
-    Some
-      (PrintBox_text.to_string
-         (PBox.tree
-            (PBox.line_with_style prog_header_style "Program")
-            [ expr_derivation_node p ]))
-  | _ ->
-    Printf.printf "Cannot convert this program to a tree";
-    None
-;;

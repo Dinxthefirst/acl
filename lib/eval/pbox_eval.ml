@@ -79,20 +79,3 @@ let value_to_tree (v : SO.value) : string =
   | Bool b -> string_of_bool b
   | _ -> PrintBox_text.to_string (value_derivation_node v)
 ;;
-
-let result_to_tree_testing (v : (SO.value, 'a) result) : string option =
-  match v with
-  | Ok v ->
-    (match v with
-     | Int c -> Some (Int64.to_string c)
-     | Bool b -> Some (string_of_bool b)
-     | v ->
-       Some
-         (PrintBox_text.to_string
-            (PBox.tree
-               (PBox.line_with_style prog_header_style "Result")
-               [ value_derivation_node v ])))
-  | _ ->
-    Printf.printf "Cannot convert this result to a tree";
-    None
-;;

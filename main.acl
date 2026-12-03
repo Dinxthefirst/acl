@@ -1,0 +1,8 @@
+type option a = None | Some a in
+
+let div x y = 
+    match y with
+    | 0 -> None
+    | v -> Some (x / v)
+in
+(div 4 2, div 1 0)

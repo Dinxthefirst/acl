@@ -5,7 +5,6 @@ module SO = Eval.Semobj
 module Tast = Asts.Tast
 module Pbox_eval = Eval.Pbox_eval
 module Pbox_ast = Asts.Pbox_ast
-module Ugly = Asts.Ugly_printer
 module Eval = Eval.Evaluator
 
 let init_lexer filename =
@@ -63,13 +62,9 @@ let eval (prog : Tast.program) : SO.value =
 ;;
 
 let tree_of_prog s = Pbox_ast.program_to_tree s
-let tast_of_prog prog = Ugly.string_of_program prog
 
 let commands =
-  [ ("run", fun tprog -> tprog |> eval |> tree_of_SO)
-  ; "sem", tree_of_prog
-  ; "ast", tast_of_prog
-  ]
+  [ ("run", fun tprog -> tprog |> eval |> tree_of_SO); "sem", tree_of_prog ]
 ;;
 
 let usage () =
