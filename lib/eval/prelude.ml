@@ -31,7 +31,7 @@ let builtins =
   ; list_prim "tl" (function
       | _ :: vs -> SO.List { vs }
       | [] -> SO.fail "tl: empty list")
-  ; list_prim "null" (fun vs ->
+  ; list_prim "is_empty" (fun vs ->
       SO.Bool (match vs with [] -> true | _ -> false))
   ; pair_prim "fst" (fun x _ -> x)
   ; pair_prim "snd" (fun _ y -> y)

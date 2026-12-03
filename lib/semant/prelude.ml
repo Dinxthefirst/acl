@@ -6,7 +6,7 @@ let builtins =
   [ "rev", poly (list a @-> list a)
   ; "hd", poly (list a @-> a)
   ; "tl", poly (list a @-> list a)
-  ; "null", poly (list a @-> bool)
+  ; "is_empty", poly (list a @-> bool)
   ; "fst", poly2 (pair a b @-> a)
   ; "snd", poly2 (pair a b @-> b)
   ]

@@ -170,7 +170,7 @@ let booleans () =
 let short_circuit () =
   eval_ok "false and 1 / 0 = 0" "false";
   eval_ok "true or 1 / 0 = 0" "true";
-  eval_ok "null [] or hd [] = 0" "true"
+  eval_ok "is_empty [] or hd [] = 0" "true"
 ;;
 
 let functions () =
@@ -211,8 +211,8 @@ let lists () =
   eval_ok "hd [1; 2]" "1";
   eval_ok "tl [1; 2]" "[2]";
   eval_ok "rev [1; 2; 3]" "[3; 2; 1]";
-  eval_ok "null []" "true";
-  eval_ok "null [1]" "false";
+  eval_ok "is_empty []" "true";
+  eval_ok "is_empty [1]" "false";
   eval_ok "[1; 2] = [1; 2]" "true";
   eval_ok "[1] = [1; 2]" "false";
   eval_ok "[1] <> [2]" "true";
@@ -243,7 +243,7 @@ let types () =
   type_ok "[[true]]" "[[bool]]";
   type_ok "\\x xs -> x :: xs" "a -> [a] -> [a]";
   type_ok "hd" "[a] -> a";
-  type_ok "null" "[a] -> bool";
+  type_ok "is_empty" "[a] -> bool";
   (* regression: UnOp must return a substituted type *)
   type_ok "let f x = -x in f" "int -> int";
   type_ok "let f x = not x in f" "bool -> bool"
@@ -310,7 +310,7 @@ let if_then_else () =
   type_err "if 1 then 2 else 3";
   type_err "if true then 1 else false";
   type_ok "\\c -> if c then 1 else 2" "bool -> int";
-  eval_ok "if null [] then 0 else hd []" "0"
+  eval_ok "if is_empty [] then 0 else hd []" "0"
 ;;
 
 let () =

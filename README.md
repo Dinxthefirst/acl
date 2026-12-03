@@ -13,7 +13,7 @@ type checked before it runs, and types are inferred — no annotations are neede
 - If-then-else
 - Pairs `(1, true)` with projections `fst` and `snd`
 - Lists with literal syntax `[1; 2; 3]` and cons `::`
-- Built-in list functions `hd`, `tl`, `rev`, `null`
+- Built-in list functions `hd`, `tl`, `rev`, `is_empty`
 - Syntactic sugar for multi-argument lambdas and function bindings
 
 ### Lambda abstractions
@@ -117,12 +117,12 @@ All elements of a list must have the same type, so `[1; true]` is a type error.
 
 Built-in functions:
 
-| Function | Type          | Description                       |
-| -------- | ------------- | --------------------------------- |
-| `hd`     | `[a] -> a`    | First element (error on `[]`)     |
-| `tl`     | `[a] -> [a]`  | All but the first (error on `[]`) |
-| `rev`    | `[a] -> [a]`  | Reverse a list                    |
-| `null`   | `[a] -> bool` | Is the list empty?                |
+| Function   | Type          | Description                       |
+| ---------- | ------------- | --------------------------------- |
+| `hd`       | `[a] -> a`    | First element (error on `[]`)     |
+| `tl`       | `[a] -> [a]`  | All but the first (error on `[]`) |
+| `rev`      | `[a] -> [a]`  | Reverse a list                    |
+| `is_empty` | `[a] -> bool` | Is the list empty?                |
 
 ### Operators
 
@@ -142,7 +142,7 @@ From lowest to highest precedence:
 
 - `<`, `<=`, `>` and `>=` compare integers.
 - `=` and `<>` compare two values of the same type structurally (integers, booleans and lists). Comparing functions is a runtime error.
-- `and` and `or` short-circuit: `null xs or hd xs = 0` never calls `hd` on an empty list.
+- `and` and `or` short-circuit: `is_empty xs or hd xs = 0` never calls `hd` on an empty list.
 - Comparisons do not chain: `1 < 2 < 3` is a syntax error.
 - `f -1` parses as subtraction; write `f (-1)` to pass a negative number.
 
