@@ -43,6 +43,8 @@ let show_type (t : Tast.tau) : string =
       let l = component fst in
       let r = component snd in
       l ^ " \u{00D7} " ^ r
+    | Tast.TCon { name; args } ->
+      "type " ^ name ^ String.concat " | " (List.map go args)
   and component t =
     match t with Tast.TFunc _ | Tast.TPair _ -> paren t | _ -> go t
   and paren t =

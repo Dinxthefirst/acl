@@ -37,6 +37,7 @@ let rec unify (tau1 : Tast.tau) (tau2 : Tast.tau) : Sub.subst =
     let s1 = unify p1.fst p2.fst in
     let s2 = unify (Sub.apply s1 p1.snd) (Sub.apply s1 p2.snd) in
     s2 @@@ s1
+  | TCon _, TCon _ -> failwith "not implemented"
   | _ -> raise (Unify_error (tau1, tau2))
 
 and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
@@ -46,6 +47,8 @@ and occurs (tau : Tast.tau) (alpha : Tast.tyVar) : bool =
   | TFunc { intp; outtp } -> occurs intp alpha || occurs outtp alpha
   | TList { tp } -> occurs tp alpha
   | TPair { fst; snd } -> occurs fst alpha || occurs snd alpha
+  | TCon { args; _ } ->
+    List.map (fun tp -> occurs tp alpha) args |> List.mem true
 ;;
 
 let unify_at loc t1 t2 =
@@ -87,6 +90,7 @@ let free_tyVar_of_tau (tau : Tast.tau) : TyVarSet.t =
       TyVarSet.union (aux acc intp) (aux acc outtp)
     | Tast.TList { tp } -> aux acc tp
     | Tast.TPair { fst; snd } -> TyVarSet.union (aux acc fst) (aux acc snd)
+    | Tast.TCon { args = _; _ } -> failwith "not implemented"
   in
   aux TyVarSet.empty tau
 ;;

@@ -19,6 +19,14 @@ let rec string_of_tau : Tast.tau -> string = function
     ^ " ; snd = "
     ^ string_of_tau snd
     ^ " }"
+  | TCon { name; args } ->
+    "TCon { name = "
+    ^ name
+    ^ " ; args = "
+    ^ "[ "
+    ^ String.concat "; " (List.map string_of_tau args)
+    ^ " ]"
+    ^ " }"
 ;;
 
 let string_of_typescheme : Tast.typeScheme -> string = function

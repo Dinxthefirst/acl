@@ -22,6 +22,7 @@ let rec apply (sub : subst) (tau : Tast.tau) : Tast.tau =
     TFunc { intp = apply sub intp; outtp = apply sub outtp }
   | TList { tp } -> TList { tp = apply sub tp }
   | TPair { fst; snd } -> TPair { fst = apply sub fst; snd = apply sub snd }
+  | TCon { name; args } -> TCon { name; args = List.map (apply sub) args }
 ;;
 
 let apply_sigma (sub : subst) (Tast.Forall { vars; tp }) : Tast.typeScheme =

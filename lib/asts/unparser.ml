@@ -14,6 +14,8 @@ let rec string_of_type (t : Tast.tau) : string =
     in
     l ^ " -> " ^ string_of_type outtp
   | TPair { fst; snd } -> component fst ^ " \u{00D7} " ^ component snd
+  | TCon { name; args } ->
+    "type " ^ name ^ String.concat " | " (List.map string_of_type args)
 
 and component t =
   match t with TFunc _ | TPair _ -> paren t | _ -> string_of_type t

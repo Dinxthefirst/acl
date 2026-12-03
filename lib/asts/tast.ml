@@ -20,6 +20,10 @@ type tau =
       { fst : tau
       ; snd : tau
       }
+  | TCon of
+      { name : ident
+      ; args : tau list
+      }
 
 type typeScheme =
   | Forall of
